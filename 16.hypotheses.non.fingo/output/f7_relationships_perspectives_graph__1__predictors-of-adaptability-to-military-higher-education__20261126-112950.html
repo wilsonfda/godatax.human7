@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear model vs. nonlinear alternative -- Predictors of Adaptability to Military Higher Education</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 48px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .viz-root {
+    color-scheme: light;
+    --surface: #fcfcfb; --page: #f9f9f7;
+    --ink: #0b0b0b; --ink-secondary: #52514e;
+    --muted: #898781; --grid: #e1e0d9; --axis: #c3c2b7;
+    width: 100%; max-width: 1040px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface: #1a1a19; --page: #0d0d0d;
+      --ink: #ffffff; --ink-secondary: #c3c2b7;
+      --muted: #898781; --grid: #2c2c2a; --axis: #383835;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface: #1a1a19; --page: #0d0d0d;
+    --ink: #ffffff; --ink-secondary: #c3c2b7;
+    --muted: #898781; --grid: #2c2c2a; --axis: #383835;
+  }
+  body { background: var(--page); color: var(--ink); }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 4px; color: var(--ink); }
+  .subtitle { font-size: 13px; color: var(--ink-secondary); margin: 0 0 10px; max-width: 760px; line-height: 1.5; }
+  .meta { font-size: 11.5px; color: var(--muted); margin: 0 0 18px; max-width: 760px; line-height: 1.6; }
+  .toggle-row { display: flex; justify-content: flex-end; margin: 0 2px 10px; width: 100%; }
+  .toggle-btn {
+    font: inherit; font-size: 12px; color: var(--ink-secondary); background: transparent;
+    border: 1px solid var(--grid); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  }
+  .toggle-btn:hover { border-color: var(--axis); color: var(--ink); }
+  .chart-card {
+    background: var(--surface); border-radius: 12px; padding: 18px 20px 14px;
+    border: 1px solid var(--grid); overflow-x: auto; margin-bottom: 18px; width: 100%;
+  }
+  .chart-card.demo { border-style: dashed; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 2px; }
+  .card-subtitle { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.5; }
+  .demo-badge {
+    display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em;
+    color: var(--ink); background: var(--grid); border-radius: 4px; padding: 2px 6px; margin-left: 6px;
+  }
+  svg { display: block; max-width: 100%; height: auto; font-family: inherit; }
+  .axis-label { fill: var(--muted); font-size: 11px; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--axis); stroke-width: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 4px; font-size: 12px; color: var(--ink-secondary); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 16px; height: 0; border-top: 2px solid; flex: none; }
+  .legend-swatch.dashed { border-top-style: dashed; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .tooltip {
+    position: fixed; pointer-events: none; background: var(--ink); color: var(--surface);
+    font-size: 12px; padding: 6px 9px; border-radius: 6px; line-height: 1.45;
+    opacity: 0; transform: translate(-50%, -100%); transition: opacity 0.08s;
+    z-index: 10; white-space: nowrap;
+  }
+  table.data-table { border-collapse: collapse; font-size: 12px; width: 100%; margin-top: 10px; display: none; }
+  table.data-table.visible { display: table; }
+  table.data-table th, table.data-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  table.data-table th { color: var(--muted); font-weight: 600; }
+  table.data-table td { color: var(--ink-secondary); }
+  .chart-svg.hidden-by-table { display: none; }
+  .empty-note { font-size: 13px; color: var(--muted); padding: 8px 2px 4px; }
+  
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>Linear model vs. nonlinear alternative -- Predictors of Adaptability to Military Higher Education</h1>
+  <p class="subtitle">The first two cards are this study's own REAL, already-fitted relationships between real perspective scores and a real outcome -- never recomputed here. The third card is a DEMONSTRATION of functional flexibility, kept exactly as illustrative as this layer's own figure insists its version is -- never fitted to any real data, for any study.</p>
+  <p class="meta">Study: Predictors of Adaptability to Military Higher Education (slug &quot;1&quot;)<br>Every fitted relationship shown is a STATISTICAL ASSOCIATION only -- never a cause, never a philosophical interpretation.</p>
+  <div class="toggle-row"><button class="toggle-btn" id="toggle-view">Show tables</button></div>
+  
+    <div class="chart-card">
+      <p class="card-title">ADDITIVE_LINEAR -- mean z(PSY.VAR.7, PSY.VAR.8, PSY.VAR.9, PSY.VAR.10)</p>
+      <p class="card-subtitle">1_RELMODEL_ADDITIVE_LINEAR_2026-11-26T10-54-16-959Z &middot; R&sup2; = 0.2363</p>
+      <svg class="chart-svg" viewBox="0 0 900 340" role="img" aria-label="ADDITIVE_LINEAR -- mean z(PSY.VAR.7, PSY.VAR.8, PSY.VAR.9, PSY.VAR.10)">
+        <line class="grid-line" x1="64" x2="876" y1="288.00" y2="288.00"/>
+    <text class="axis-label" x="56" y="292.00" text-anchor="end">-3.00</text>
+<line class="grid-line" x1="64" x2="876" y1="233.20" y2="233.20"/>
+    <text class="axis-label" x="56" y="237.20" text-anchor="end">-2.00</text>
+<line class="grid-line" x1="64" x2="876" y1="178.40" y2="178.40"/>
+    <text class="axis-label" x="56" y="182.40" text-anchor="end">-1.00</text>
+<line class="grid-line" x1="64" x2="876" y1="123.60" y2="123.60"/>
+    <text class="axis-label" x="56" y="127.60" text-anchor="end">0.00</text>
+<line class="grid-line" x1="64" x2="876" y1="68.80" y2="68.80"/>
+    <text class="axis-label" x="56" y="72.80" text-anchor="end">1.00</text>
+<line class="grid-line" x1="64" x2="876" y1="14.00" y2="14.00"/>
+    <text class="axis-label" x="56" y="18.00" text-anchor="end">2.00</text>
+        <line class="baseline" x1="64" x2="876" y1="288.00" y2="288.00"/>
+        <line x1="64.00" y1="206.31" x2="876.00" y2="41.00" stroke="#eb6834" stroke-width="2.5" stroke-linecap="round"/>
+        <circle data-tip="Person #784<br>PSI = 0.200<br>Outcome (real) = -0.663" class="dep-mark" cx="524.22" cy="159.95" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #784<br>PSI = 0.200<br>Outcome (real) = -0.663" class="dep-hit" cx="524.22" cy="159.95" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #786<br>PSI = -0.065<br>Outcome (real) = -0.669" class="dep-mark" cx="452.39" cy="160.26" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #786<br>PSI = -0.065<br>Outcome (real) = -0.669" class="dep-hit" cx="452.39" cy="160.26" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #788<br>PSI = 0.455<br>Outcome (real) = 0.840" class="dep-mark" cx="593.13" cy="77.55" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #788<br>PSI = 0.455<br>Outcome (real) = 0.840" class="dep-hit" cx="593.13" cy="77.55" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #789<br>PSI = -0.175<br>Outcome (real) = -1.102" class="dep-mark" cx="422.50" cy="183.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #789<br>PSI = -0.175<br>Outcome (real) = -1.102" class="dep-hit" cx="422.50" cy="183.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #792<br>PSI = 0.307<br>Outcome (real) = -0.170" class="dep-mark" cx="553.09" cy="132.92" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #792<br>PSI = 0.307<br>Outcome (real) = -0.170" class="dep-hit" cx="553.09" cy="132.92" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #793<br>PSI = -0.075<br>Outcome (real) = -0.610" class="dep-mark" cx="449.60" cy="157.02" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #793<br>PSI = -0.075<br>Outcome (real) = -0.610" class="dep-hit" cx="449.60" cy="157.02" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #795<br>PSI = -0.151<br>Outcome (real) = -0.305" class="dep-mark" cx="429.21" cy="140.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #795<br>PSI = -0.151<br>Outcome (real) = -0.305" class="dep-hit" cx="429.21" cy="140.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #797<br>PSI = 0.131<br>Outcome (real) = 0.123" class="dep-mark" cx="505.58" cy="116.86" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #797<br>PSI = 0.131<br>Outcome (real) = 0.123" class="dep-hit" cx="505.58" cy="116.86" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #800<br>PSI = -0.078<br>Outcome (real) = 1.563" class="dep-mark" cx="448.99" cy="37.94" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #800<br>PSI = -0.078<br>Outcome (real) = 1.563" class="dep-hit" cx="448.99" cy="37.94" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #802<br>PSI = -0.047<br>Outcome (real) = -0.378" class="dep-mark" cx="457.21" cy="144.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #802<br>PSI = -0.047<br>Outcome (real) = -0.378" class="dep-hit" cx="457.21" cy="144.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #804<br>PSI = 0.280<br>Outcome (real) = 1.130" class="dep-mark" cx="545.75" cy="61.67" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #804<br>PSI = 0.280<br>Outcome (real) = 1.130" class="dep-hit" cx="545.75" cy="61.67" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #806<br>PSI = 0.177<br>Outcome (real) = 0.917" class="dep-mark" cx="517.95" cy="73.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #806<br>PSI = 0.177<br>Outcome (real) = 0.917" class="dep-hit" cx="517.95" cy="73.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #807<br>PSI = 0.467<br>Outcome (real) = 0.040" class="dep-mark" cx="596.30" cy="121.40" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #807<br>PSI = 0.467<br>Outcome (real) = 0.040" class="dep-hit" cx="596.30" cy="121.40" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #810<br>PSI = -0.067<br>Outcome (real) = 0.272" class="dep-mark" cx="451.84" cy="108.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #810<br>PSI = -0.067<br>Outcome (real) = 0.272" class="dep-hit" cx="451.84" cy="108.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #811<br>PSI = -0.597<br>Outcome (real) = 0.338" class="dep-mark" cx="308.38" cy="105.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #811<br>PSI = -0.597<br>Outcome (real) = 0.338" class="dep-hit" cx="308.38" cy="105.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #814<br>PSI = -0.099<br>Outcome (real) = -0.670" class="dep-mark" cx="443.12" cy="160.32" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #814<br>PSI = -0.099<br>Outcome (real) = -0.670" class="dep-hit" cx="443.12" cy="160.32" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #816<br>PSI = -0.340<br>Outcome (real) = 0.476" class="dep-mark" cx="378.03" cy="97.49" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #816<br>PSI = -0.340<br>Outcome (real) = 0.476" class="dep-hit" cx="378.03" cy="97.49" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #817<br>PSI = -0.484<br>Outcome (real) = 0.054" class="dep-mark" cx="339.00" cy="120.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #817<br>PSI = -0.484<br>Outcome (real) = 0.054" class="dep-hit" cx="339.00" cy="120.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #819<br>PSI = -0.121<br>Outcome (real) = 0.487" class="dep-mark" cx="437.30" cy="96.89" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #819<br>PSI = -0.121<br>Outcome (real) = 0.487" class="dep-hit" cx="437.30" cy="96.89" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #822<br>PSI = -1.476<br>Outcome (real) = -1.318" class="dep-mark" cx="70.61" cy="195.84" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #822<br>PSI = -1.476<br>Outcome (real) = -1.318" class="dep-hit" cx="70.61" cy="195.84" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #824<br>PSI = -0.079<br>Outcome (real) = -1.253" class="dep-mark" cx="448.56" cy="192.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #824<br>PSI = -0.079<br>Outcome (real) = -1.253" class="dep-hit" cx="448.56" cy="192.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #826<br>PSI = 0.169<br>Outcome (real) = 0.345" class="dep-mark" cx="515.62" cy="104.69" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #826<br>PSI = 0.169<br>Outcome (real) = 0.345" class="dep-hit" cx="515.62" cy="104.69" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #827<br>PSI = -0.549<br>Outcome (real) = -1.009" class="dep-mark" cx="321.28" cy="178.90" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #827<br>PSI = -0.549<br>Outcome (real) = -1.009" class="dep-hit" cx="321.28" cy="178.90" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #830<br>PSI = 0.516<br>Outcome (real) = 0.124" class="dep-mark" cx="609.78" cy="116.81" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #830<br>PSI = 0.516<br>Outcome (real) = 0.124" class="dep-hit" cx="609.78" cy="116.81" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #832<br>PSI = -0.084<br>Outcome (real) = 0.705" class="dep-mark" cx="447.37" cy="84.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #832<br>PSI = -0.084<br>Outcome (real) = 0.705" class="dep-hit" cx="447.37" cy="84.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #834<br>PSI = 0.039<br>Outcome (real) = -0.309" class="dep-mark" cx="480.57" cy="140.52" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #834<br>PSI = 0.039<br>Outcome (real) = -0.309" class="dep-hit" cx="480.57" cy="140.52" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #836<br>PSI = 0.327<br>Outcome (real) = -0.163" class="dep-mark" cx="558.57" cy="132.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #836<br>PSI = 0.327<br>Outcome (real) = -0.163" class="dep-hit" cx="558.57" cy="132.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #838<br>PSI = 0.505<br>Outcome (real) = 0.847" class="dep-mark" cx="606.80" cy="77.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #838<br>PSI = 0.505<br>Outcome (real) = 0.847" class="dep-hit" cx="606.80" cy="77.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #839<br>PSI = -0.432<br>Outcome (real) = 0.835" class="dep-mark" cx="353.10" cy="77.81" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #839<br>PSI = -0.432<br>Outcome (real) = 0.835" class="dep-hit" cx="353.10" cy="77.81" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #842<br>PSI = 0.056<br>Outcome (real) = 0.054" class="dep-mark" cx="485.23" cy="120.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #842<br>PSI = 0.056<br>Outcome (real) = 0.054" class="dep-hit" cx="485.23" cy="120.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #844<br>PSI = -0.130<br>Outcome (real) = 0.041" class="dep-mark" cx="434.77" cy="121.34" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #844<br>PSI = -0.130<br>Outcome (real) = 0.041" class="dep-hit" cx="434.77" cy="121.34" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #846<br>PSI = -0.352<br>Outcome (real) = -0.234" class="dep-mark" cx="374.67" cy="136.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #846<br>PSI = -0.352<br>Outcome (real) = -0.234" class="dep-hit" cx="374.67" cy="136.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #847<br>PSI = 0.311<br>Outcome (real) = 0.772" class="dep-mark" cx="554.17" cy="81.29" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #847<br>PSI = 0.311<br>Outcome (real) = 0.772" class="dep-hit" cx="554.17" cy="81.29" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #849<br>PSI = 0.191<br>Outcome (real) = -0.374" class="dep-mark" cx="521.81" cy="144.09" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #849<br>PSI = 0.191<br>Outcome (real) = -0.374" class="dep-hit" cx="521.81" cy="144.09" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #852<br>PSI = -0.146<br>Outcome (real) = -0.453" class="dep-mark" cx="430.35" cy="148.41" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #852<br>PSI = -0.146<br>Outcome (real) = -0.453" class="dep-hit" cx="430.35" cy="148.41" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #854<br>PSI = -0.729<br>Outcome (real) = 0.480" class="dep-mark" cx="272.78" cy="97.30" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #854<br>PSI = -0.729<br>Outcome (real) = 0.480" class="dep-hit" cx="272.78" cy="97.30" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #856<br>PSI = 0.093<br>Outcome (real) = 0.626" class="dep-mark" cx="495.11" cy="89.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #856<br>PSI = 0.093<br>Outcome (real) = 0.626" class="dep-hit" cx="495.11" cy="89.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #857<br>PSI = 0.094<br>Outcome (real) = -0.311" class="dep-mark" cx="495.47" cy="140.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #857<br>PSI = 0.094<br>Outcome (real) = -0.311" class="dep-hit" cx="495.47" cy="140.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #859<br>PSI = -0.049<br>Outcome (real) = 0.191" class="dep-mark" cx="456.69" cy="113.12" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #859<br>PSI = -0.049<br>Outcome (real) = 0.191" class="dep-hit" cx="456.69" cy="113.12" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #861<br>PSI = -0.472<br>Outcome (real) = 0.267" class="dep-mark" cx="342.17" cy="108.96" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #861<br>PSI = -0.472<br>Outcome (real) = 0.267" class="dep-hit" cx="342.17" cy="108.96" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #864<br>PSI = -0.080<br>Outcome (real) = -1.829" class="dep-mark" cx="448.42" cy="223.81" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #864<br>PSI = -0.080<br>Outcome (real) = -1.829" class="dep-hit" cx="448.42" cy="223.81" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #865<br>PSI = 0.063<br>Outcome (real) = -0.168" class="dep-mark" cx="486.99" cy="132.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #865<br>PSI = 0.063<br>Outcome (real) = -0.168" class="dep-hit" cx="486.99" cy="132.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #867<br>PSI = -0.119<br>Outcome (real) = 0.049" class="dep-mark" cx="437.83" cy="120.94" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #867<br>PSI = -0.119<br>Outcome (real) = 0.049" class="dep-hit" cx="437.83" cy="120.94" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #870<br>PSI = -0.022<br>Outcome (real) = -0.960" class="dep-mark" cx="464.12" cy="176.19" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #870<br>PSI = -0.022<br>Outcome (real) = -0.960" class="dep-hit" cx="464.12" cy="176.19" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #871<br>PSI = -0.150<br>Outcome (real) = -0.742" class="dep-mark" cx="429.47" cy="164.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #871<br>PSI = -0.150<br>Outcome (real) = -0.742" class="dep-hit" cx="429.47" cy="164.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #873<br>PSI = 0.220<br>Outcome (real) = -0.173" class="dep-mark" cx="529.45" cy="133.08" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #873<br>PSI = 0.220<br>Outcome (real) = -0.173" class="dep-hit" cx="529.45" cy="133.08" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #876<br>PSI = 0.446<br>Outcome (real) = 0.628" class="dep-mark" cx="590.59" cy="89.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #876<br>PSI = 0.446<br>Outcome (real) = 0.628" class="dep-hit" cx="590.59" cy="89.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #878<br>PSI = -0.096<br>Outcome (real) = -0.237" class="dep-mark" cx="443.95" cy="136.59" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #878<br>PSI = -0.096<br>Outcome (real) = -0.237" class="dep-hit" cx="443.95" cy="136.59" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #879<br>PSI = 0.027<br>Outcome (real) = 1.192" class="dep-mark" cx="477.30" cy="58.27" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #879<br>PSI = 0.027<br>Outcome (real) = 1.192" class="dep-hit" cx="477.30" cy="58.27" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #881<br>PSI = 0.052<br>Outcome (real) = -0.103" class="dep-mark" cx="484.17" cy="129.24" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #881<br>PSI = 0.052<br>Outcome (real) = -0.103" class="dep-hit" cx="484.17" cy="129.24" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #884<br>PSI = -0.316<br>Outcome (real) = -0.588" class="dep-mark" cx="384.44" cy="155.84" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #884<br>PSI = -0.316<br>Outcome (real) = -0.588" class="dep-hit" cx="384.44" cy="155.84" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #886<br>PSI = 0.066<br>Outcome (real) = -0.302" class="dep-mark" cx="487.86" cy="140.13" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #886<br>PSI = 0.066<br>Outcome (real) = -0.302" class="dep-hit" cx="487.86" cy="140.13" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #887<br>PSI = 0.262<br>Outcome (real) = -0.234" class="dep-mark" cx="540.89" cy="136.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #887<br>PSI = 0.262<br>Outcome (real) = -0.234" class="dep-hit" cx="540.89" cy="136.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #890<br>PSI = 0.543<br>Outcome (real) = 1.130" class="dep-mark" cx="616.87" cy="61.67" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #890<br>PSI = 0.543<br>Outcome (real) = 1.130" class="dep-hit" cx="616.87" cy="61.67" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #892<br>PSI = 0.213<br>Outcome (real) = 0.628" class="dep-mark" cx="527.65" cy="89.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #892<br>PSI = 0.213<br>Outcome (real) = 0.628" class="dep-hit" cx="527.65" cy="89.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #894<br>PSI = -0.250<br>Outcome (real) = 0.406" class="dep-mark" cx="402.44" cy="101.36" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #894<br>PSI = -0.250<br>Outcome (real) = 0.406" class="dep-hit" cx="402.44" cy="101.36" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #896<br>PSI = 0.447<br>Outcome (real) = -0.023" class="dep-mark" cx="591.05" cy="124.84" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #896<br>PSI = 0.447<br>Outcome (real) = -0.023" class="dep-hit" cx="591.05" cy="124.84" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #897<br>PSI = 0.014<br>Outcome (real) = -0.239" class="dep-mark" cx="473.87" cy="136.70" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #897<br>PSI = 0.014<br>Outcome (real) = -0.239" class="dep-hit" cx="473.87" cy="136.70" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #900<br>PSI = -0.199<br>Outcome (real) = -1.032" class="dep-mark" cx="416.05" cy="180.15" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #900<br>PSI = -0.199<br>Outcome (real) = -1.032" class="dep-hit" cx="416.05" cy="180.15" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #902<br>PSI = -0.598<br>Outcome (real) = -0.092" class="dep-mark" cx="308.02" cy="128.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #902<br>PSI = -0.598<br>Outcome (real) = -0.092" class="dep-hit" cx="308.02" cy="128.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #904<br>PSI = 0.019<br>Outcome (real) = 0.986" class="dep-mark" cx="475.08" cy="69.57" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #904<br>PSI = 0.019<br>Outcome (real) = 0.986" class="dep-hit" cx="475.08" cy="69.57" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #905<br>PSI = -0.754<br>Outcome (real) = 0.062" class="dep-mark" cx="265.94" cy="120.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #905<br>PSI = -0.754<br>Outcome (real) = 0.062" class="dep-hit" cx="265.94" cy="120.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #907<br>PSI = -0.237<br>Outcome (real) = -0.234" class="dep-mark" cx="405.94" cy="136.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #907<br>PSI = -0.237<br>Outcome (real) = -0.234" class="dep-hit" cx="405.94" cy="136.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #910<br>PSI = -0.101<br>Outcome (real) = 0.412" class="dep-mark" cx="442.62" cy="101.03" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #910<br>PSI = -0.101<br>Outcome (real) = 0.412" class="dep-hit" cx="442.62" cy="101.03" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #911<br>PSI = 0.365<br>Outcome (real) = -0.102" class="dep-mark" cx="568.92" cy="129.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #911<br>PSI = 0.365<br>Outcome (real) = -0.102" class="dep-hit" cx="568.92" cy="129.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #915<br>PSI = 0.258<br>Outcome (real) = 0.627" class="dep-mark" cx="539.94" cy="89.24" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #915<br>PSI = 0.258<br>Outcome (real) = 0.627" class="dep-hit" cx="539.94" cy="89.24" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #918<br>PSI = 0.357<br>Outcome (real) = 1.203" class="dep-mark" cx="566.51" cy="57.66" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #918<br>PSI = 0.357<br>Outcome (real) = 1.203" class="dep-hit" cx="566.51" cy="57.66" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #920<br>PSI = 0.298<br>Outcome (real) = 0.122" class="dep-mark" cx="550.71" cy="116.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #920<br>PSI = 0.298<br>Outcome (real) = 0.122" class="dep-hit" cx="550.71" cy="116.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #922<br>PSI = -0.146<br>Outcome (real) = -0.379" class="dep-mark" cx="430.42" cy="144.38" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #922<br>PSI = -0.146<br>Outcome (real) = -0.379" class="dep-hit" cx="430.42" cy="144.38" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #923<br>PSI = -0.259<br>Outcome (real) = -2.321" class="dep-mark" cx="399.82" cy="250.79" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #923<br>PSI = -0.259<br>Outcome (real) = -2.321" class="dep-hit" cx="399.82" cy="250.79" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #925<br>PSI = 0.443<br>Outcome (real) = 1.270" class="dep-mark" cx="589.96" cy="54.00" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #925<br>PSI = 0.443<br>Outcome (real) = 1.270" class="dep-hit" cx="589.96" cy="54.00" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #927<br>PSI = 0.349<br>Outcome (real) = 1.344" class="dep-mark" cx="564.34" cy="49.94" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #927<br>PSI = 0.349<br>Outcome (real) = 1.344" class="dep-hit" cx="564.34" cy="49.94" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #929<br>PSI = 0.281<br>Outcome (real) = 0.480" class="dep-mark" cx="545.98" cy="97.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #929<br>PSI = 0.281<br>Outcome (real) = 0.480" class="dep-hit" cx="545.98" cy="97.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #931<br>PSI = 0.364<br>Outcome (real) = 0.916" class="dep-mark" cx="568.54" cy="73.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #931<br>PSI = 0.364<br>Outcome (real) = 0.916" class="dep-hit" cx="568.54" cy="73.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #933<br>PSI = 0.292<br>Outcome (real) = -0.091" class="dep-mark" cx="549.14" cy="128.58" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #933<br>PSI = 0.292<br>Outcome (real) = -0.091" class="dep-hit" cx="549.14" cy="128.58" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #935<br>PSI = 0.129<br>Outcome (real) = -0.164" class="dep-mark" cx="504.95" cy="132.58" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #935<br>PSI = 0.129<br>Outcome (real) = -0.164" class="dep-hit" cx="504.95" cy="132.58" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #938<br>PSI = 0.398<br>Outcome (real) = 0.057" class="dep-mark" cx="577.69" cy="120.49" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #938<br>PSI = 0.398<br>Outcome (real) = 0.057" class="dep-hit" cx="577.69" cy="120.49" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #939<br>PSI = -0.010<br>Outcome (real) = -0.596" class="dep-mark" cx="467.30" cy="156.28" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #939<br>PSI = -0.010<br>Outcome (real) = -0.596" class="dep-hit" cx="467.30" cy="156.28" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #942<br>PSI = 0.065<br>Outcome (real) = -0.221" class="dep-mark" cx="487.72" cy="135.73" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #942<br>PSI = 0.065<br>Outcome (real) = -0.221" class="dep-hit" cx="487.72" cy="135.73" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #944<br>PSI = 0.030<br>Outcome (real) = 0.844" class="dep-mark" cx="478.18" cy="77.37" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #944<br>PSI = 0.030<br>Outcome (real) = 0.844" class="dep-hit" cx="478.18" cy="77.37" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #946<br>PSI = 0.385<br>Outcome (real) = 0.693" class="dep-mark" cx="574.16" cy="85.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #946<br>PSI = 0.385<br>Outcome (real) = 0.693" class="dep-hit" cx="574.16" cy="85.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #947<br>PSI = -0.147<br>Outcome (real) = -0.379" class="dep-mark" cx="430.17" cy="144.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #947<br>PSI = -0.147<br>Outcome (real) = -0.379" class="dep-hit" cx="430.17" cy="144.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #949<br>PSI = 0.409<br>Outcome (real) = 0.764" class="dep-mark" cx="580.77" cy="81.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #949<br>PSI = 0.409<br>Outcome (real) = 0.764" class="dep-hit" cx="580.77" cy="81.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #954<br>PSI = 0.610<br>Outcome (real) = 0.486" class="dep-mark" cx="635.20" cy="96.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #954<br>PSI = 0.610<br>Outcome (real) = 0.486" class="dep-hit" cx="635.20" cy="96.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #957<br>PSI = 0.487<br>Outcome (real) = 1.636" class="dep-mark" cx="601.75" cy="33.95" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #957<br>PSI = 0.487<br>Outcome (real) = 1.636" class="dep-hit" cx="601.75" cy="33.95" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #960<br>PSI = 0.329<br>Outcome (real) = -0.610" class="dep-mark" cx="558.96" cy="157.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #960<br>PSI = 0.329<br>Outcome (real) = -0.610" class="dep-hit" cx="558.96" cy="157.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #962<br>PSI = -0.225<br>Outcome (real) = -0.379" class="dep-mark" cx="409.11" cy="144.39" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #962<br>PSI = -0.225<br>Outcome (real) = -0.379" class="dep-hit" cx="409.11" cy="144.39" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #964<br>PSI = 0.183<br>Outcome (real) = 0.178" class="dep-mark" cx="519.64" cy="113.87" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #964<br>PSI = 0.183<br>Outcome (real) = 0.178" class="dep-hit" cx="519.64" cy="113.87" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #966<br>PSI = 0.724<br>Outcome (real) = 0.766" class="dep-mark" cx="665.89" cy="81.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #966<br>PSI = 0.724<br>Outcome (real) = 0.766" class="dep-hit" cx="665.89" cy="81.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #967<br>PSI = -0.038<br>Outcome (real) = -0.093" class="dep-mark" cx="459.80" cy="128.69" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #967<br>PSI = -0.038<br>Outcome (real) = -0.093" class="dep-hit" cx="459.80" cy="128.69" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #970<br>PSI = 0.348<br>Outcome (real) = -0.447" class="dep-mark" cx="564.15" cy="148.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #970<br>PSI = 0.348<br>Outcome (real) = -0.447" class="dep-hit" cx="564.15" cy="148.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #972<br>PSI = -0.301<br>Outcome (real) = -0.379" class="dep-mark" cx="388.56" cy="144.37" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #972<br>PSI = -0.301<br>Outcome (real) = -0.379" class="dep-hit" cx="388.56" cy="144.37" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #974<br>PSI = 0.269<br>Outcome (real) = -0.094" class="dep-mark" cx="542.77" cy="128.75" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #974<br>PSI = 0.269<br>Outcome (real) = -0.094" class="dep-hit" cx="542.77" cy="128.75" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #975<br>PSI = 0.065<br>Outcome (real) = 0.621" class="dep-mark" cx="487.57" cy="89.57" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #975<br>PSI = 0.065<br>Outcome (real) = 0.621" class="dep-hit" cx="487.57" cy="89.57" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #978<br>PSI = 0.183<br>Outcome (real) = -0.308" class="dep-mark" cx="519.47" cy="140.48" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #978<br>PSI = 0.183<br>Outcome (real) = -0.308" class="dep-hit" cx="519.47" cy="140.48" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #979<br>PSI = 0.508<br>Outcome (real) = -0.163" class="dep-mark" cx="607.55" cy="132.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #979<br>PSI = 0.508<br>Outcome (real) = -0.163" class="dep-hit" cx="607.55" cy="132.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #981<br>PSI = -0.065<br>Outcome (real) = -1.102" class="dep-mark" cx="452.34" cy="183.98" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #981<br>PSI = -0.065<br>Outcome (real) = -1.102" class="dep-hit" cx="452.34" cy="183.98" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #983<br>PSI = 0.627<br>Outcome (real) = -0.161" class="dep-mark" cx="639.69" cy="132.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #983<br>PSI = 0.627<br>Outcome (real) = -0.161" class="dep-hit" cx="639.69" cy="132.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #986<br>PSI = -0.514<br>Outcome (real) = -1.098" class="dep-mark" cx="330.76" cy="183.79" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #986<br>PSI = -0.514<br>Outcome (real) = -1.098" class="dep-hit" cx="330.76" cy="183.79" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #988<br>PSI = -0.031<br>Outcome (real) = 0.196" class="dep-mark" cx="461.49" cy="112.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #988<br>PSI = -0.031<br>Outcome (real) = 0.196" class="dep-hit" cx="461.49" cy="112.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #989<br>PSI = 0.333<br>Outcome (real) = -0.664" class="dep-mark" cx="560.04" cy="159.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #989<br>PSI = 0.333<br>Outcome (real) = -0.664" class="dep-hit" cx="560.04" cy="159.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #991<br>PSI = -0.122<br>Outcome (real) = -0.453" class="dep-mark" cx="436.89" cy="148.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #991<br>PSI = -0.122<br>Outcome (real) = -0.453" class="dep-hit" cx="436.89" cy="148.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #993<br>PSI = -0.050<br>Outcome (real) = -0.957" class="dep-mark" cx="456.46" cy="176.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #993<br>PSI = -0.050<br>Outcome (real) = -0.957" class="dep-hit" cx="456.46" cy="176.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #995<br>PSI = 0.213<br>Outcome (real) = 0.478" class="dep-mark" cx="527.72" cy="97.40" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #995<br>PSI = 0.213<br>Outcome (real) = 0.478" class="dep-hit" cx="527.72" cy="97.40" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #998<br>PSI = 0.001<br>Outcome (real) = -1.315" class="dep-mark" cx="470.31" cy="195.69" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #998<br>PSI = 0.001<br>Outcome (real) = -1.315" class="dep-hit" cx="470.31" cy="195.69" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1000<br>PSI = 0.131<br>Outcome (real) = 1.557" class="dep-mark" cx="505.57" cy="38.28" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1000<br>PSI = 0.131<br>Outcome (real) = 1.557" class="dep-hit" cx="505.57" cy="38.28" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1001<br>PSI = -0.317<br>Outcome (real) = -0.163" class="dep-mark" cx="384.16" cy="132.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1001<br>PSI = -0.317<br>Outcome (real) = -0.163" class="dep-hit" cx="384.16" cy="132.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1003<br>PSI = -0.488<br>Outcome (real) = -1.534" class="dep-mark" cx="338.04" cy="207.67" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1003<br>PSI = -0.488<br>Outcome (real) = -1.534" class="dep-hit" cx="338.04" cy="207.67" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1006<br>PSI = -0.239<br>Outcome (real) = -0.596" class="dep-mark" cx="405.20" cy="156.28" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1006<br>PSI = -0.239<br>Outcome (real) = -0.596" class="dep-hit" cx="405.20" cy="156.28" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1007<br>PSI = 0.187<br>Outcome (real) = 0.623" class="dep-mark" cx="520.57" cy="89.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1007<br>PSI = 0.187<br>Outcome (real) = 0.623" class="dep-hit" cx="520.57" cy="89.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1010<br>PSI = 0.477<br>Outcome (real) = 0.916" class="dep-mark" cx="599.21" cy="73.38" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1010<br>PSI = 0.477<br>Outcome (real) = 0.916" class="dep-hit" cx="599.21" cy="73.38" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1012<br>PSI = -0.668<br>Outcome (real) = -1.759" class="dep-mark" cx="289.16" cy="220.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1012<br>PSI = -0.668<br>Outcome (real) = -1.759" class="dep-hit" cx="289.16" cy="220.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1014<br>PSI = 0.290<br>Outcome (real) = 1.063" class="dep-mark" cx="548.60" cy="65.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1014<br>PSI = 0.290<br>Outcome (real) = 1.063" class="dep-hit" cx="548.60" cy="65.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1015<br>PSI = 0.559<br>Outcome (real) = 1.853" class="dep-mark" cx="621.29" cy="22.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1015<br>PSI = 0.559<br>Outcome (real) = 1.853" class="dep-hit" cx="621.29" cy="22.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1017<br>PSI = 0.344<br>Outcome (real) = 0.483" class="dep-mark" cx="563.10" cy="97.12" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1017<br>PSI = 0.344<br>Outcome (real) = 0.483" class="dep-hit" cx="563.10" cy="97.12" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1022<br>PSI = 0.181<br>Outcome (real) = 0.271" class="dep-mark" cx="518.94" cy="108.73" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1022<br>PSI = 0.181<br>Outcome (real) = 0.271" class="dep-hit" cx="518.94" cy="108.73" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1024<br>PSI = 0.141<br>Outcome (real) = 0.910" class="dep-mark" cx="508.12" cy="73.74" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1024<br>PSI = 0.141<br>Outcome (real) = 0.910" class="dep-hit" cx="508.12" cy="73.74" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1026<br>PSI = 0.255<br>Outcome (real) = -0.672" class="dep-mark" cx="539.06" cy="160.40" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1026<br>PSI = 0.255<br>Outcome (real) = -0.672" class="dep-hit" cx="539.06" cy="160.40" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1028<br>PSI = 0.238<br>Outcome (real) = -0.020" class="dep-mark" cx="534.52" cy="124.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1028<br>PSI = 0.238<br>Outcome (real) = -0.020" class="dep-hit" cx="534.52" cy="124.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1029<br>PSI = -0.279<br>Outcome (real) = -0.239" class="dep-mark" cx="394.47" cy="136.72" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1029<br>PSI = -0.279<br>Outcome (real) = -0.239" class="dep-hit" cx="394.47" cy="136.72" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1032<br>PSI = 0.150<br>Outcome (real) = 0.326" class="dep-mark" cx="510.52" cy="105.73" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1032<br>PSI = 0.150<br>Outcome (real) = 0.326" class="dep-hit" cx="510.52" cy="105.73" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1034<br>PSI = -0.054<br>Outcome (real) = 0.626" class="dep-mark" cx="455.26" cy="89.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1034<br>PSI = -0.054<br>Outcome (real) = 0.626" class="dep-hit" cx="455.26" cy="89.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1036<br>PSI = -0.109<br>Outcome (real) = 0.770" class="dep-mark" cx="440.52" cy="81.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1036<br>PSI = -0.109<br>Outcome (real) = 0.770" class="dep-hit" cx="440.52" cy="81.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1038<br>PSI = 0.374<br>Outcome (real) = 0.698" class="dep-mark" cx="571.35" cy="85.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1038<br>PSI = 0.374<br>Outcome (real) = 0.698" class="dep-hit" cx="571.35" cy="85.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1040<br>PSI = -0.293<br>Outcome (real) = -1.312" class="dep-mark" cx="390.60" cy="195.49" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1040<br>PSI = -0.293<br>Outcome (real) = -1.312" class="dep-hit" cx="390.60" cy="195.49" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1042<br>PSI = 0.521<br>Outcome (real) = 1.564" class="dep-mark" cx="611.11" cy="37.92" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1042<br>PSI = 0.521<br>Outcome (real) = 1.564" class="dep-hit" cx="611.11" cy="37.92" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1044<br>PSI = -0.098<br>Outcome (real) = 0.773" class="dep-mark" cx="443.38" cy="81.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1044<br>PSI = -0.098<br>Outcome (real) = 0.773" class="dep-hit" cx="443.38" cy="81.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1045<br>PSI = 0.049<br>Outcome (real) = -0.017" class="dep-mark" cx="483.19" cy="124.55" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1045<br>PSI = 0.049<br>Outcome (real) = -0.017" class="dep-hit" cx="483.19" cy="124.55" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1048<br>PSI = -0.151<br>Outcome (real) = 0.112" class="dep-mark" cx="429.12" cy="117.48" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1048<br>PSI = -0.151<br>Outcome (real) = 0.112" class="dep-hit" cx="429.12" cy="117.48" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1050<br>PSI = 0.193<br>Outcome (real) = -0.886" class="dep-mark" cx="522.23" cy="172.15" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1050<br>PSI = 0.193<br>Outcome (real) = -0.886" class="dep-hit" cx="522.23" cy="172.15" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1052<br>PSI = -0.165<br>Outcome (real) = -0.017" class="dep-mark" cx="425.44" cy="124.55" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1052<br>PSI = -0.165<br>Outcome (real) = -0.017" class="dep-hit" cx="425.44" cy="124.55" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1054<br>PSI = 0.096<br>Outcome (real) = -0.457" class="dep-mark" cx="495.96" cy="148.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1054<br>PSI = 0.096<br>Outcome (real) = -0.457" class="dep-hit" cx="495.96" cy="148.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1055<br>PSI = 0.007<br>Outcome (real) = -0.370" class="dep-mark" cx="471.81" cy="143.87" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1055<br>PSI = 0.007<br>Outcome (real) = -0.370" class="dep-hit" cx="471.81" cy="143.87" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1057<br>PSI = 0.380<br>Outcome (real) = 0.628" class="dep-mark" cx="572.99" cy="89.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1057<br>PSI = 0.380<br>Outcome (real) = 0.628" class="dep-hit" cx="572.99" cy="89.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1060<br>PSI = 0.164<br>Outcome (real) = 0.619" class="dep-mark" cx="514.42" cy="89.69" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1060<br>PSI = 0.164<br>Outcome (real) = 0.619" class="dep-hit" cx="514.42" cy="89.69" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1061<br>PSI = 0.061<br>Outcome (real) = 0.694" class="dep-mark" cx="486.48" cy="85.56" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1061<br>PSI = 0.061<br>Outcome (real) = 0.694" class="dep-hit" cx="486.48" cy="85.56" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1063<br>PSI = 0.063<br>Outcome (real) = 0.838" class="dep-mark" cx="486.95" cy="77.66" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1063<br>PSI = 0.063<br>Outcome (real) = 0.838" class="dep-hit" cx="486.95" cy="77.66" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1066<br>PSI = 0.275<br>Outcome (real) = 1.413" class="dep-mark" cx="544.43" cy="46.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1066<br>PSI = 0.275<br>Outcome (real) = 1.413" class="dep-hit" cx="544.43" cy="46.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1068<br>PSI = 0.149<br>Outcome (real) = 0.045" class="dep-mark" cx="510.32" cy="121.14" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1068<br>PSI = 0.149<br>Outcome (real) = 0.045" class="dep-hit" cx="510.32" cy="121.14" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1070<br>PSI = 0.279<br>Outcome (real) = 1.052" class="dep-mark" cx="545.55" cy="65.96" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1070<br>PSI = 0.279<br>Outcome (real) = 1.052" class="dep-hit" cx="545.55" cy="65.96" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1072<br>PSI = 0.252<br>Outcome (real) = 1.491" class="dep-mark" cx="538.28" cy="41.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1072<br>PSI = 0.252<br>Outcome (real) = 1.491" class="dep-hit" cx="538.28" cy="41.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1074<br>PSI = -0.058<br>Outcome (real) = -1.252" class="dep-mark" cx="454.18" cy="192.23" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1074<br>PSI = -0.058<br>Outcome (real) = -1.252" class="dep-hit" cx="454.18" cy="192.23" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1078<br>PSI = -0.917<br>Outcome (real) = -2.462" class="dep-mark" cx="221.67" cy="258.51" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1078<br>PSI = -0.917<br>Outcome (real) = -2.462" class="dep-hit" cx="221.67" cy="258.51" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1080<br>PSI = 0.193<br>Outcome (real) = -0.304" class="dep-mark" cx="522.17" cy="140.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1080<br>PSI = 0.193<br>Outcome (real) = -0.304" class="dep-hit" cx="522.17" cy="140.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1081<br>PSI = 0.079<br>Outcome (real) = -0.599" class="dep-mark" cx="491.51" cy="156.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1081<br>PSI = 0.079<br>Outcome (real) = -0.599" class="dep-hit" cx="491.51" cy="156.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1084<br>PSI = -0.140<br>Outcome (real) = -0.241" class="dep-mark" cx="432.02" cy="136.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1084<br>PSI = -0.140<br>Outcome (real) = -0.241" class="dep-hit" cx="432.02" cy="136.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1085<br>PSI = 0.402<br>Outcome (real) = 0.332" class="dep-mark" cx="578.93" cy="105.41" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1085<br>PSI = 0.402<br>Outcome (real) = 0.332" class="dep-hit" cx="578.93" cy="105.41" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1088<br>PSI = -0.702<br>Outcome (real) = 1.418" class="dep-mark" cx="279.93" cy="45.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1088<br>PSI = -0.702<br>Outcome (real) = 1.418" class="dep-hit" cx="279.93" cy="45.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1090<br>PSI = 0.311<br>Outcome (real) = 0.554" class="dep-mark" cx="554.06" cy="93.22" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1090<br>PSI = 0.311<br>Outcome (real) = 0.554" class="dep-hit" cx="554.06" cy="93.22" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1091<br>PSI = -0.756<br>Outcome (real) = -1.314" class="dep-mark" cx="265.45" cy="195.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1091<br>PSI = -0.756<br>Outcome (real) = -1.314" class="dep-hit" cx="265.45" cy="195.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1094<br>PSI = 0.278<br>Outcome (real) = 0.056" class="dep-mark" cx="545.12" cy="120.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1094<br>PSI = 0.278<br>Outcome (real) = 0.056" class="dep-hit" cx="545.12" cy="120.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1096<br>PSI = 0.418<br>Outcome (real) = -0.095" class="dep-mark" cx="583.18" cy="128.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1096<br>PSI = 0.418<br>Outcome (real) = -0.095" class="dep-hit" cx="583.18" cy="128.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1098<br>PSI = 0.148<br>Outcome (real) = -0.172" class="dep-mark" cx="509.92" cy="133.00" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1098<br>PSI = 0.148<br>Outcome (real) = -0.172" class="dep-hit" cx="509.92" cy="133.00" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1099<br>PSI = -0.360<br>Outcome (real) = 0.121" class="dep-mark" cx="372.60" cy="116.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1099<br>PSI = -0.360<br>Outcome (real) = 0.121" class="dep-hit" cx="372.60" cy="116.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1102<br>PSI = 0.078<br>Outcome (real) = 0.490" class="dep-mark" cx="491.12" cy="96.76" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1102<br>PSI = 0.078<br>Outcome (real) = 0.490" class="dep-hit" cx="491.12" cy="96.76" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1103<br>PSI = -0.131<br>Outcome (real) = -0.232" class="dep-mark" cx="434.66" cy="136.32" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1103<br>PSI = -0.131<br>Outcome (real) = -0.232" class="dep-hit" cx="434.66" cy="136.32" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1106<br>PSI = -0.849<br>Outcome (real) = -1.606" class="dep-mark" cx="240.16" cy="211.60" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1106<br>PSI = -0.849<br>Outcome (real) = -1.606" class="dep-hit" cx="240.16" cy="211.60" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1108<br>PSI = -0.294<br>Outcome (real) = -0.245" class="dep-mark" cx="390.40" cy="137.03" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1108<br>PSI = -0.294<br>Outcome (real) = -0.245" class="dep-hit" cx="390.40" cy="137.03" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1109<br>PSI = 0.494<br>Outcome (real) = 0.481" class="dep-mark" cx="603.72" cy="97.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1109<br>PSI = 0.494<br>Outcome (real) = 0.481" class="dep-hit" cx="603.72" cy="97.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1112<br>PSI = -0.356<br>Outcome (real) = -1.105" class="dep-mark" cx="373.71" cy="184.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1112<br>PSI = -0.356<br>Outcome (real) = -1.105" class="dep-hit" cx="373.71" cy="184.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1114<br>PSI = 0.667<br>Outcome (real) = 0.412" class="dep-mark" cx="650.57" cy="101.03" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1114<br>PSI = 0.667<br>Outcome (real) = 0.412" class="dep-hit" cx="650.57" cy="101.03" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1115<br>PSI = 0.285<br>Outcome (real) = -0.079" class="dep-mark" cx="547.11" cy="127.92" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1115<br>PSI = 0.285<br>Outcome (real) = -0.079" class="dep-hit" cx="547.11" cy="127.92" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1119<br>PSI = -0.215<br>Outcome (real) = 1.564" class="dep-mark" cx="411.91" cy="37.90" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1119<br>PSI = -0.215<br>Outcome (real) = 1.564" class="dep-hit" cx="411.91" cy="37.90" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1121<br>PSI = 0.414<br>Outcome (real) = 0.554" class="dep-mark" cx="582.15" cy="93.26" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1121<br>PSI = 0.414<br>Outcome (real) = 0.554" class="dep-hit" cx="582.15" cy="93.26" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1123<br>PSI = 0.225<br>Outcome (real) = 0.473" class="dep-mark" cx="530.78" cy="97.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1123<br>PSI = 0.225<br>Outcome (real) = 0.473" class="dep-hit" cx="530.78" cy="97.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1125<br>PSI = -0.011<br>Outcome (real) = -0.528" class="dep-mark" cx="467.06" cy="152.56" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1125<br>PSI = -0.011<br>Outcome (real) = -0.528" class="dep-hit" cx="467.06" cy="152.56" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1127<br>PSI = -0.180<br>Outcome (real) = -2.040" class="dep-mark" cx="421.23" cy="235.39" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1127<br>PSI = -0.180<br>Outcome (real) = -2.040" class="dep-hit" cx="421.23" cy="235.39" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1129<br>PSI = -0.779<br>Outcome (real) = -1.746" class="dep-mark" cx="259.07" cy="219.26" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1129<br>PSI = -0.779<br>Outcome (real) = -1.746" class="dep-hit" cx="259.07" cy="219.26" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1131<br>PSI = 0.099<br>Outcome (real) = 1.197" class="dep-mark" cx="496.89" cy="58.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1131<br>PSI = 0.099<br>Outcome (real) = 1.197" class="dep-hit" cx="496.89" cy="58.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1133<br>PSI = -0.488<br>Outcome (real) = -2.181" class="dep-mark" cx="337.90" cy="243.14" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1133<br>PSI = -0.488<br>Outcome (real) = -2.181" class="dep-hit" cx="337.90" cy="243.14" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1136<br>PSI = -0.310<br>Outcome (real) = -1.451" class="dep-mark" cx="386.17" cy="203.13" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1136<br>PSI = -0.310<br>Outcome (real) = -1.451" class="dep-hit" cx="386.17" cy="203.13" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1137<br>PSI = 0.116<br>Outcome (real) = -0.377" class="dep-mark" cx="501.42" cy="144.28" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1137<br>PSI = 0.116<br>Outcome (real) = -0.377" class="dep-hit" cx="501.42" cy="144.28" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1140<br>PSI = -0.231<br>Outcome (real) = -0.878" class="dep-mark" cx="407.48" cy="171.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1140<br>PSI = -0.231<br>Outcome (real) = -0.878" class="dep-hit" cx="407.48" cy="171.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1141<br>PSI = -0.437<br>Outcome (real) = -1.327" class="dep-mark" cx="351.84" cy="196.34" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1141<br>PSI = -0.437<br>Outcome (real) = -1.327" class="dep-hit" cx="351.84" cy="196.34" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1144<br>PSI = -0.310<br>Outcome (real) = -1.390" class="dep-mark" cx="386.04" cy="199.77" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1144<br>PSI = -0.310<br>Outcome (real) = -1.390" class="dep-hit" cx="386.04" cy="199.77" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1145<br>PSI = 0.304<br>Outcome (real) = 1.780" class="dep-mark" cx="552.31" cy="26.04" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1145<br>PSI = 0.304<br>Outcome (real) = 1.780" class="dep-hit" cx="552.31" cy="26.04" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1148<br>PSI = 0.334<br>Outcome (real) = 0.840" class="dep-mark" cx="560.48" cy="77.58" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1148<br>PSI = 0.334<br>Outcome (real) = 0.840" class="dep-hit" cx="560.48" cy="77.58" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1150<br>PSI = 0.410<br>Outcome (real) = 0.474" class="dep-mark" cx="580.91" cy="97.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1150<br>PSI = 0.410<br>Outcome (real) = 0.474" class="dep-hit" cx="580.91" cy="97.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1152<br>PSI = 0.144<br>Outcome (real) = -0.241" class="dep-mark" cx="508.97" cy="136.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1152<br>PSI = 0.144<br>Outcome (real) = -0.241" class="dep-hit" cx="508.97" cy="136.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1154<br>PSI = -0.094<br>Outcome (real) = 0.985" class="dep-mark" cx="444.60" cy="69.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1154<br>PSI = -0.094<br>Outcome (real) = 0.985" class="dep-hit" cx="444.60" cy="69.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1155<br>PSI = -0.359<br>Outcome (real) = -0.673" class="dep-mark" cx="372.90" cy="160.47" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1155<br>PSI = -0.359<br>Outcome (real) = -0.673" class="dep-hit" cx="372.90" cy="160.47" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1158<br>PSI = -0.109<br>Outcome (real) = -0.885" class="dep-mark" cx="440.45" cy="172.08" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1158<br>PSI = -0.109<br>Outcome (real) = -0.885" class="dep-hit" cx="440.45" cy="172.08" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1159<br>PSI = -0.055<br>Outcome (real) = 1.417" class="dep-mark" cx="455.07" cy="45.95" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1159<br>PSI = -0.055<br>Outcome (real) = 1.417" class="dep-hit" cx="455.07" cy="45.95" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1162<br>PSI = 1.101<br>Outcome (real) = 1.418" class="dep-mark" cx="767.88" cy="45.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1162<br>PSI = 1.101<br>Outcome (real) = 1.418" class="dep-hit" cx="767.88" cy="45.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1164<br>PSI = -0.289<br>Outcome (real) = -1.173" class="dep-mark" cx="391.87" cy="187.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1164<br>PSI = -0.289<br>Outcome (real) = -1.173" class="dep-hit" cx="391.87" cy="187.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1166<br>PSI = -0.261<br>Outcome (real) = -1.035" class="dep-mark" cx="399.33" cy="180.32" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1166<br>PSI = -0.261<br>Outcome (real) = -1.035" class="dep-hit" cx="399.33" cy="180.32" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1167<br>PSI = 0.145<br>Outcome (real) = -0.746" class="dep-mark" cx="509.15" cy="164.48" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1167<br>PSI = 0.145<br>Outcome (real) = -0.746" class="dep-hit" cx="509.15" cy="164.48" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1170<br>PSI = 0.889<br>Outcome (real) = 0.708" class="dep-mark" cx="710.57" cy="84.82" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1170<br>PSI = 0.889<br>Outcome (real) = 0.708" class="dep-hit" cx="710.57" cy="84.82" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1171<br>PSI = 0.356<br>Outcome (real) = 0.480" class="dep-mark" cx="566.25" cy="97.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1171<br>PSI = 0.356<br>Outcome (real) = 0.480" class="dep-hit" cx="566.25" cy="97.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1174<br>PSI = -0.389<br>Outcome (real) = 0.395" class="dep-mark" cx="364.58" cy="101.93" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1174<br>PSI = -0.389<br>Outcome (real) = 0.395" class="dep-hit" cx="364.58" cy="101.93" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1175<br>PSI = -0.553<br>Outcome (real) = -2.246" class="dep-mark" cx="320.41" cy="246.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1175<br>PSI = -0.553<br>Outcome (real) = -2.246" class="dep-hit" cx="320.41" cy="246.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1177<br>PSI = -0.603<br>Outcome (real) = -0.453" class="dep-mark" cx="306.82" cy="148.40" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1177<br>PSI = -0.603<br>Outcome (real) = -0.453" class="dep-hit" cx="306.82" cy="148.40" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1179<br>PSI = -0.938<br>Outcome (real) = -0.163" class="dep-mark" cx="216.21" cy="132.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1179<br>PSI = -0.938<br>Outcome (real) = -0.163" class="dep-hit" cx="216.21" cy="132.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1181<br>PSI = 0.327<br>Outcome (real) = 0.406" class="dep-mark" cx="558.48" cy="101.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1181<br>PSI = 0.327<br>Outcome (real) = 0.406" class="dep-hit" cx="558.48" cy="101.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1183<br>PSI = 0.222<br>Outcome (real) = -1.391" class="dep-mark" cx="530.11" cy="199.81" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1183<br>PSI = 0.222<br>Outcome (real) = -1.391" class="dep-hit" cx="530.11" cy="199.81" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1186<br>PSI = -0.263<br>Outcome (real) = -1.605" class="dep-mark" cx="398.82" cy="211.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1186<br>PSI = -0.263<br>Outcome (real) = -1.605" class="dep-hit" cx="398.82" cy="211.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1187<br>PSI = 0.683<br>Outcome (real) = 1.853" class="dep-mark" cx="654.85" cy="22.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1187<br>PSI = 0.683<br>Outcome (real) = 1.853" class="dep-hit" cx="654.85" cy="22.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1189<br>PSI = -0.647<br>Outcome (real) = -1.025" class="dep-mark" cx="294.88" cy="179.77" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1189<br>PSI = -0.647<br>Outcome (real) = -1.025" class="dep-hit" cx="294.88" cy="179.77" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1191<br>PSI = 0.874<br>Outcome (real) = -0.017" class="dep-mark" cx="706.48" cy="124.51" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1191<br>PSI = 0.874<br>Outcome (real) = -0.017" class="dep-hit" cx="706.48" cy="124.51" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1193<br>PSI = 0.461<br>Outcome (real) = -0.601" class="dep-mark" cx="594.80" cy="156.56" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1193<br>PSI = 0.461<br>Outcome (real) = -0.601" class="dep-hit" cx="594.80" cy="156.56" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1196<br>PSI = 0.175<br>Outcome (real) = -0.163" class="dep-mark" cx="517.31" cy="132.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1196<br>PSI = 0.175<br>Outcome (real) = -0.163" class="dep-hit" cx="517.31" cy="132.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1198<br>PSI = -0.300<br>Outcome (real) = -1.092" class="dep-mark" cx="388.77" cy="183.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1198<br>PSI = -0.300<br>Outcome (real) = -1.092" class="dep-hit" cx="388.77" cy="183.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1200<br>PSI = 0.286<br>Outcome (real) = -0.675" class="dep-mark" cx="547.41" cy="160.61" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1200<br>PSI = 0.286<br>Outcome (real) = -0.675" class="dep-hit" cx="547.41" cy="160.61" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1202<br>PSI = -0.318<br>Outcome (real) = 0.469" class="dep-mark" cx="383.96" cy="97.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1202<br>PSI = -0.318<br>Outcome (real) = 0.469" class="dep-hit" cx="383.96" cy="97.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1204<br>PSI = 0.242<br>Outcome (real) = 0.200" class="dep-mark" cx="535.53" cy="112.64" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1204<br>PSI = 0.242<br>Outcome (real) = 0.200" class="dep-hit" cx="535.53" cy="112.64" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1205<br>PSI = -0.100<br>Outcome (real) = -0.521" class="dep-mark" cx="443.04" cy="152.16" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1205<br>PSI = -0.100<br>Outcome (real) = -0.521" class="dep-hit" cx="443.04" cy="152.16" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1207<br>PSI = 0.977<br>Outcome (real) = 1.349" class="dep-mark" cx="734.43" cy="49.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1207<br>PSI = 0.977<br>Outcome (real) = 1.349" class="dep-hit" cx="734.43" cy="49.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1209<br>PSI = 0.631<br>Outcome (real) = 1.125" class="dep-mark" cx="640.67" cy="61.93" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1209<br>PSI = 0.631<br>Outcome (real) = 1.125" class="dep-hit" cx="640.67" cy="61.93" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1211<br>PSI = 0.872<br>Outcome (real) = 1.275" class="dep-mark" cx="706.12" cy="53.75" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1211<br>PSI = 0.872<br>Outcome (real) = 1.275" class="dep-hit" cx="706.12" cy="53.75" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1214<br>PSI = -0.428<br>Outcome (real) = -1.599" class="dep-mark" cx="354.18" cy="211.23" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1214<br>PSI = -0.428<br>Outcome (real) = -1.599" class="dep-hit" cx="354.18" cy="211.23" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1216<br>PSI = -0.063<br>Outcome (real) = -0.100" class="dep-mark" cx="452.92" cy="129.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1216<br>PSI = -0.063<br>Outcome (real) = -0.100" class="dep-hit" cx="452.92" cy="129.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1218<br>PSI = 0.226<br>Outcome (real) = -0.026" class="dep-mark" cx="531.07" cy="125.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1218<br>PSI = 0.226<br>Outcome (real) = -0.026" class="dep-hit" cx="531.07" cy="125.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1219<br>PSI = 0.771<br>Outcome (real) = 1.136" class="dep-mark" cx="678.66" cy="61.36" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1219<br>PSI = 0.771<br>Outcome (real) = 1.136" class="dep-hit" cx="678.66" cy="61.36" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1222<br>PSI = 0.366<br>Outcome (real) = 0.341" class="dep-mark" cx="569.15" cy="104.90" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1222<br>PSI = 0.366<br>Outcome (real) = 0.341" class="dep-hit" cx="569.15" cy="104.90" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1224<br>PSI = -0.106<br>Outcome (real) = 0.270" class="dep-mark" cx="441.28" cy="108.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1224<br>PSI = -0.106<br>Outcome (real) = 0.270" class="dep-hit" cx="441.28" cy="108.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1226<br>PSI = 0.265<br>Outcome (real) = 0.625" class="dep-mark" cx="541.76" cy="89.36" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1226<br>PSI = 0.265<br>Outcome (real) = 0.625" class="dep-hit" cx="541.76" cy="89.36" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1228<br>PSI = 0.216<br>Outcome (real) = -0.234" class="dep-mark" cx="528.38" cy="136.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1228<br>PSI = 0.216<br>Outcome (real) = -0.234" class="dep-hit" cx="528.38" cy="136.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1230<br>PSI = -0.065<br>Outcome (real) = -0.673" class="dep-mark" cx="452.47" cy="160.47" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1230<br>PSI = -0.065<br>Outcome (real) = -0.673" class="dep-hit" cx="452.47" cy="160.47" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1231<br>PSI = 0.499<br>Outcome (real) = 0.254" class="dep-mark" cx="605.15" cy="109.70" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1231<br>PSI = 0.499<br>Outcome (real) = 0.254" class="dep-hit" cx="605.15" cy="109.70" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1234<br>PSI = 0.070<br>Outcome (real) = -0.395" class="dep-mark" cx="488.99" cy="145.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1234<br>PSI = 0.070<br>Outcome (real) = -0.395" class="dep-hit" cx="488.99" cy="145.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1236<br>PSI = 0.131<br>Outcome (real) = 0.618" class="dep-mark" cx="505.58" cy="89.74" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1236<br>PSI = 0.131<br>Outcome (real) = 0.618" class="dep-hit" cx="505.58" cy="89.74" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1238<br>PSI = -0.494<br>Outcome (real) = -1.398" class="dep-mark" cx="336.41" cy="200.21" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1238<br>PSI = -0.494<br>Outcome (real) = -1.398" class="dep-hit" cx="336.41" cy="200.21" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1239<br>PSI = 0.253<br>Outcome (real) = -0.814" class="dep-mark" cx="538.38" cy="168.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1239<br>PSI = 0.253<br>Outcome (real) = -0.814" class="dep-hit" cx="538.38" cy="168.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1242<br>PSI = -0.253<br>Outcome (real) = -0.732" class="dep-mark" cx="401.61" cy="163.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1242<br>PSI = -0.253<br>Outcome (real) = -0.732" class="dep-hit" cx="401.61" cy="163.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1243<br>PSI = 0.203<br>Outcome (real) = -0.458" class="dep-mark" cx="524.94" cy="148.69" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1243<br>PSI = 0.203<br>Outcome (real) = -0.458" class="dep-hit" cx="524.94" cy="148.69" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1246<br>PSI = 0.100<br>Outcome (real) = -1.096" class="dep-mark" cx="496.94" cy="183.68" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1246<br>PSI = 0.100<br>Outcome (real) = -1.096" class="dep-hit" cx="496.94" cy="183.68" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1247<br>PSI = 0.116<br>Outcome (real) = 0.409" class="dep-mark" cx="501.45" cy="101.16" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1247<br>PSI = 0.116<br>Outcome (real) = 0.409" class="dep-hit" cx="501.45" cy="101.16" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1250<br>PSI = 0.785<br>Outcome (real) = 0.678" class="dep-mark" cx="682.39" cy="86.46" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1250<br>PSI = 0.785<br>Outcome (real) = 0.678" class="dep-hit" cx="682.39" cy="86.46" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1252<br>PSI = 0.792<br>Outcome (real) = 0.978" class="dep-mark" cx="684.50" cy="69.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1252<br>PSI = 0.792<br>Outcome (real) = 0.978" class="dep-hit" cx="684.50" cy="69.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1254<br>PSI = 0.071<br>Outcome (real) = 0.043" class="dep-mark" cx="489.35" cy="121.22" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1254<br>PSI = 0.071<br>Outcome (real) = 0.043" class="dep-hit" cx="489.35" cy="121.22" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1255<br>PSI = 0.903<br>Outcome (real) = 0.845" class="dep-mark" cx="714.52" cy="77.30" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1255<br>PSI = 0.903<br>Outcome (real) = 0.845" class="dep-hit" cx="714.52" cy="77.30" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1258<br>PSI = 0.268<br>Outcome (real) = -0.307" class="dep-mark" cx="542.59" cy="140.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1258<br>PSI = 0.268<br>Outcome (real) = -0.307" class="dep-hit" cx="542.59" cy="140.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1260<br>PSI = -0.295<br>Outcome (real) = 0.560" class="dep-mark" cx="390.02" cy="92.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1260<br>PSI = -0.295<br>Outcome (real) = 0.560" class="dep-hit" cx="390.02" cy="92.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1262<br>PSI = 0.020<br>Outcome (real) = 0.114" class="dep-mark" cx="475.46" cy="117.38" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1262<br>PSI = 0.020<br>Outcome (real) = 0.114" class="dep-hit" cx="475.46" cy="117.38" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1263<br>PSI = 0.384<br>Outcome (real) = -0.090" class="dep-mark" cx="573.96" cy="128.54" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1263<br>PSI = 0.384<br>Outcome (real) = -0.090" class="dep-hit" cx="573.96" cy="128.54" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1265<br>PSI = -0.704<br>Outcome (real) = -0.884" class="dep-mark" cx="279.50" cy="172.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1265<br>PSI = -0.704<br>Outcome (real) = -0.884" class="dep-hit" cx="279.50" cy="172.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1268<br>PSI = -0.525<br>Outcome (real) = -1.105" class="dep-mark" cx="328.02" cy="184.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1268<br>PSI = -0.525<br>Outcome (real) = -1.105" class="dep-hit" cx="328.02" cy="184.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1269<br>PSI = 0.101<br>Outcome (real) = -0.815" class="dep-mark" cx="497.47" cy="168.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1269<br>PSI = 0.101<br>Outcome (real) = -0.815" class="dep-hit" cx="497.47" cy="168.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1272<br>PSI = 0.162<br>Outcome (real) = -0.517" class="dep-mark" cx="513.83" cy="151.92" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1272<br>PSI = 0.162<br>Outcome (real) = -0.517" class="dep-hit" cx="513.83" cy="151.92" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1274<br>PSI = 0.092<br>Outcome (real) = 0.230" class="dep-mark" cx="494.81" cy="110.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1274<br>PSI = 0.092<br>Outcome (real) = 0.230" class="dep-hit" cx="494.81" cy="110.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1275<br>PSI = 0.140<br>Outcome (real) = -0.614" class="dep-mark" cx="507.89" cy="157.24" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1275<br>PSI = 0.140<br>Outcome (real) = -0.614" class="dep-hit" cx="507.89" cy="157.24" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1278<br>PSI = 0.245<br>Outcome (real) = 0.482" class="dep-mark" cx="536.43" cy="97.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1278<br>PSI = 0.245<br>Outcome (real) = 0.482" class="dep-hit" cx="536.43" cy="97.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1280<br>PSI = 0.089<br>Outcome (real) = 0.266" class="dep-mark" cx="494.05" cy="109.04" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1280<br>PSI = 0.089<br>Outcome (real) = 0.266" class="dep-hit" cx="494.05" cy="109.04" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1282<br>PSI = -0.196<br>Outcome (real) = -0.956" class="dep-mark" cx="417.07" cy="176.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1282<br>PSI = -0.196<br>Outcome (real) = -0.956" class="dep-hit" cx="417.07" cy="176.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1283<br>PSI = -0.181<br>Outcome (real) = -0.388" class="dep-mark" cx="420.93" cy="144.84" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1283<br>PSI = -0.181<br>Outcome (real) = -0.388" class="dep-hit" cx="420.93" cy="144.84" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1285<br>PSI = -0.399<br>Outcome (real) = 0.687" class="dep-mark" cx="361.99" cy="85.93" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1285<br>PSI = -0.399<br>Outcome (real) = 0.687" class="dep-hit" cx="361.99" cy="85.93" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1288<br>PSI = 0.058<br>Outcome (real) = 0.059" class="dep-mark" cx="485.63" cy="120.38" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1288<br>PSI = 0.058<br>Outcome (real) = 0.059" class="dep-hit" cx="485.63" cy="120.38" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1289<br>PSI = 0.238<br>Outcome (real) = 1.061" class="dep-mark" cx="534.46" cy="65.46" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1289<br>PSI = 0.238<br>Outcome (real) = 1.061" class="dep-hit" cx="534.46" cy="65.46" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1291<br>PSI = -0.273<br>Outcome (real) = -0.753" class="dep-mark" cx="396.16" cy="164.84" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1291<br>PSI = -0.273<br>Outcome (real) = -0.753" class="dep-hit" cx="396.16" cy="164.84" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1293<br>PSI = -0.560<br>Outcome (real) = -0.743" class="dep-mark" cx="318.46" cy="164.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1293<br>PSI = -0.560<br>Outcome (real) = -0.743" class="dep-hit" cx="318.46" cy="164.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1296<br>PSI = -0.135<br>Outcome (real) = 0.840" class="dep-mark" cx="433.48" cy="77.56" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1296<br>PSI = -0.135<br>Outcome (real) = 0.840" class="dep-hit" cx="433.48" cy="77.56" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1298<br>PSI = -0.340<br>Outcome (real) = -0.159" class="dep-mark" cx="377.87" cy="132.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1298<br>PSI = -0.340<br>Outcome (real) = -0.159" class="dep-hit" cx="377.87" cy="132.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1300<br>PSI = -0.505<br>Outcome (real) = 0.416" class="dep-mark" cx="333.19" cy="100.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1300<br>PSI = -0.505<br>Outcome (real) = 0.416" class="dep-hit" cx="333.19" cy="100.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1302<br>PSI = 0.488<br>Outcome (real) = 0.479" class="dep-mark" cx="602.17" cy="97.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1302<br>PSI = 0.488<br>Outcome (real) = 0.479" class="dep-hit" cx="602.17" cy="97.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1304<br>PSI = -0.234<br>Outcome (real) = 0.192" class="dep-mark" cx="406.62" cy="113.08" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1304<br>PSI = -0.234<br>Outcome (real) = 0.192" class="dep-hit" cx="406.62" cy="113.08" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1306<br>PSI = 0.824<br>Outcome (real) = 0.028" class="dep-mark" cx="693.08" cy="122.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1306<br>PSI = 0.824<br>Outcome (real) = 0.028" class="dep-hit" cx="693.08" cy="122.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1308<br>PSI = 0.012<br>Outcome (real) = -0.526" class="dep-mark" cx="473.19" cy="152.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1308<br>PSI = 0.012<br>Outcome (real) = -0.526" class="dep-hit" cx="473.19" cy="152.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1310<br>PSI = 0.080<br>Outcome (real) = 0.480" class="dep-mark" cx="491.58" cy="97.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1310<br>PSI = 0.080<br>Outcome (real) = 0.480" class="dep-hit" cx="491.58" cy="97.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1312<br>PSI = -0.278<br>Outcome (real) = -0.236" class="dep-mark" cx="394.83" cy="136.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1312<br>PSI = -0.278<br>Outcome (real) = -0.236" class="dep-hit" cx="394.83" cy="136.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1314<br>PSI = 0.022<br>Outcome (real) = -0.018" class="dep-mark" cx="475.93" cy="124.60" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1314<br>PSI = 0.022<br>Outcome (real) = -0.018" class="dep-hit" cx="475.93" cy="124.60" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1316<br>PSI = -0.266<br>Outcome (real) = 0.917" class="dep-mark" cx="397.93" cy="73.33" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1316<br>PSI = -0.266<br>Outcome (real) = 0.917" class="dep-hit" cx="397.93" cy="73.33" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1318<br>PSI = 0.709<br>Outcome (real) = 1.355" class="dep-mark" cx="662.01" cy="49.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1318<br>PSI = 0.709<br>Outcome (real) = 1.355" class="dep-hit" cx="662.01" cy="49.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1320<br>PSI = 0.231<br>Outcome (real) = -0.389" class="dep-mark" cx="532.58" cy="144.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1320<br>PSI = 0.231<br>Outcome (real) = -0.389" class="dep-hit" cx="532.58" cy="144.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1322<br>PSI = 0.559<br>Outcome (real) = 1.706" class="dep-mark" cx="621.29" cy="30.10" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1322<br>PSI = 0.559<br>Outcome (real) = 1.706" class="dep-hit" cx="621.29" cy="30.10" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1323<br>PSI = 0.100<br>Outcome (real) = -0.739" class="dep-mark" cx="497.11" cy="164.11" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1323<br>PSI = 0.100<br>Outcome (real) = -0.739" class="dep-hit" cx="497.11" cy="164.11" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1326<br>PSI = 0.255<br>Outcome (real) = -0.447" class="dep-mark" cx="539.07" cy="148.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1326<br>PSI = 0.255<br>Outcome (real) = -0.447" class="dep-hit" cx="539.07" cy="148.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1328<br>PSI = 0.601<br>Outcome (real) = 1.640" class="dep-mark" cx="632.60" cy="33.72" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1328<br>PSI = 0.601<br>Outcome (real) = 1.640" class="dep-hit" cx="632.60" cy="33.72" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1329<br>PSI = 0.197<br>Outcome (real) = 0.847" class="dep-mark" cx="523.20" cy="77.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1329<br>PSI = 0.197<br>Outcome (real) = 0.847" class="dep-hit" cx="523.20" cy="77.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1331<br>PSI = -0.307<br>Outcome (real) = 0.200" class="dep-mark" cx="386.84" cy="112.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1331<br>PSI = -0.307<br>Outcome (real) = 0.200" class="dep-hit" cx="386.84" cy="112.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1333<br>PSI = -0.023<br>Outcome (real) = -0.455" class="dep-mark" cx="463.87" cy="148.52" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1333<br>PSI = -0.023<br>Outcome (real) = -0.455" class="dep-hit" cx="463.87" cy="148.52" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1335<br>PSI = 0.420<br>Outcome (real) = 0.266" class="dep-mark" cx="583.70" cy="109.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1335<br>PSI = 0.420<br>Outcome (real) = 0.266" class="dep-hit" cx="583.70" cy="109.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1337<br>PSI = -0.029<br>Outcome (real) = -0.521" class="dep-mark" cx="462.15" cy="152.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1337<br>PSI = -0.029<br>Outcome (real) = -0.521" class="dep-hit" cx="462.15" cy="152.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1340<br>PSI = 0.189<br>Outcome (real) = -0.447" class="dep-mark" cx="521.15" cy="148.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1340<br>PSI = 0.189<br>Outcome (real) = -0.447" class="dep-hit" cx="521.15" cy="148.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1342<br>PSI = -0.161<br>Outcome (real) = -0.744" class="dep-mark" cx="426.54" cy="164.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1342<br>PSI = -0.161<br>Outcome (real) = -0.744" class="dep-hit" cx="426.54" cy="164.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1344<br>PSI = -0.262<br>Outcome (real) = -0.594" class="dep-mark" cx="398.98" cy="156.16" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1344<br>PSI = -0.262<br>Outcome (real) = -0.594" class="dep-hit" cx="398.98" cy="156.16" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1345<br>PSI = -0.347<br>Outcome (real) = -0.738" class="dep-mark" cx="376.01" cy="164.06" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1345<br>PSI = -0.347<br>Outcome (real) = -0.738" class="dep-hit" cx="376.01" cy="164.06" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1347<br>PSI = -0.391<br>Outcome (real) = 0.627" class="dep-mark" cx="364.14" cy="89.22" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1347<br>PSI = -0.391<br>Outcome (real) = 0.627" class="dep-hit" cx="364.14" cy="89.22" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1350<br>PSI = 0.066<br>Outcome (real) = -0.095" class="dep-mark" cx="487.95" cy="128.82" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1350<br>PSI = 0.066<br>Outcome (real) = -0.095" class="dep-hit" cx="487.95" cy="128.82" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1351<br>PSI = -0.397<br>Outcome (real) = -0.455" class="dep-mark" cx="362.61" cy="148.51" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1351<br>PSI = -0.397<br>Outcome (real) = -0.455" class="dep-hit" cx="362.61" cy="148.51" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1354<br>PSI = -0.192<br>Outcome (real) = -0.450" class="dep-mark" cx="418.01" cy="148.27" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1354<br>PSI = -0.192<br>Outcome (real) = -0.450" class="dep-hit" cx="418.01" cy="148.27" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1356<br>PSI = -0.031<br>Outcome (real) = 0.196" class="dep-mark" cx="461.57" cy="112.85" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1356<br>PSI = -0.031<br>Outcome (real) = 0.196" class="dep-hit" cx="461.57" cy="112.85" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1358<br>PSI = -0.450<br>Outcome (real) = -0.393" class="dep-mark" cx="348.21" cy="145.14" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1358<br>PSI = -0.450<br>Outcome (real) = -0.393" class="dep-hit" cx="348.21" cy="145.14" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1359<br>PSI = -0.117<br>Outcome (real) = -0.956" class="dep-mark" cx="438.42" cy="175.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1359<br>PSI = -0.117<br>Outcome (real) = -0.956" class="dep-hit" cx="438.42" cy="175.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1361<br>PSI = -0.419<br>Outcome (real) = -0.530" class="dep-mark" cx="356.56" cy="152.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1361<br>PSI = -0.419<br>Outcome (real) = -0.530" class="dep-hit" cx="356.56" cy="152.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1363<br>PSI = -0.547<br>Outcome (real) = -1.747" class="dep-mark" cx="322.03" cy="219.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1363<br>PSI = -0.547<br>Outcome (real) = -1.747" class="dep-hit" cx="322.03" cy="219.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1365<br>PSI = -0.325<br>Outcome (real) = -0.742" class="dep-mark" cx="382.01" cy="164.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1365<br>PSI = -0.325<br>Outcome (real) = -0.742" class="dep-hit" cx="382.01" cy="164.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1368<br>PSI = -0.206<br>Outcome (real) = -0.739" class="dep-mark" cx="414.20" cy="164.08" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1368<br>PSI = -0.206<br>Outcome (real) = -0.739" class="dep-hit" cx="414.20" cy="164.08" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1369<br>PSI = -0.015<br>Outcome (real) = -0.808" class="dep-mark" cx="465.83" cy="167.87" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1369<br>PSI = -0.015<br>Outcome (real) = -0.808" class="dep-hit" cx="465.83" cy="167.87" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1371<br>PSI = 0.346<br>Outcome (real) = 0.276" class="dep-mark" cx="563.71" cy="108.46" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1371<br>PSI = 0.346<br>Outcome (real) = 0.276" class="dep-hit" cx="563.71" cy="108.46" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1374<br>PSI = 0.320<br>Outcome (real) = -0.452" class="dep-mark" cx="556.68" cy="148.38" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1374<br>PSI = 0.320<br>Outcome (real) = -0.452" class="dep-hit" cx="556.68" cy="148.38" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1376<br>PSI = -0.396<br>Outcome (real) = -2.040" class="dep-mark" cx="362.74" cy="235.40" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1376<br>PSI = -0.396<br>Outcome (real) = -2.040" class="dep-hit" cx="362.74" cy="235.40" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1378<br>PSI = 0.067<br>Outcome (real) = 0.346" class="dep-mark" cx="488.16" cy="104.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1378<br>PSI = 0.067<br>Outcome (real) = 0.346" class="dep-hit" cx="488.16" cy="104.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1380<br>PSI = 0.731<br>Outcome (real) = 0.978" class="dep-mark" cx="667.73" cy="69.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1380<br>PSI = 0.731<br>Outcome (real) = 0.978" class="dep-hit" cx="667.73" cy="69.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1381<br>PSI = 0.550<br>Outcome (real) = 1.420" class="dep-mark" cx="618.88" cy="45.77" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1381<br>PSI = 0.550<br>Outcome (real) = 1.420" class="dep-hit" cx="618.88" cy="45.77" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1384<br>PSI = 0.784<br>Outcome (real) = 0.334" class="dep-mark" cx="682.25" cy="105.31" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1384<br>PSI = 0.784<br>Outcome (real) = 0.334" class="dep-hit" cx="682.25" cy="105.31" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1385<br>PSI = 0.413<br>Outcome (real) = -0.088" class="dep-mark" cx="581.90" cy="128.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1385<br>PSI = 0.413<br>Outcome (real) = -0.088" class="dep-hit" cx="581.90" cy="128.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1387<br>PSI = -0.131<br>Outcome (real) = -1.314" class="dep-mark" cx="434.43" cy="195.62" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1387<br>PSI = -0.131<br>Outcome (real) = -1.314" class="dep-hit" cx="434.43" cy="195.62" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1389<br>PSI = -0.526<br>Outcome (real) = 1.569" class="dep-mark" cx="327.49" cy="37.60" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1389<br>PSI = -0.526<br>Outcome (real) = 1.569" class="dep-hit" cx="327.49" cy="37.60" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1391<br>PSI = 0.325<br>Outcome (real) = 1.199" class="dep-mark" cx="557.95" cy="57.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1391<br>PSI = 0.325<br>Outcome (real) = 1.199" class="dep-hit" cx="557.95" cy="57.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1394<br>PSI = -0.252<br>Outcome (real) = -0.179" class="dep-mark" cx="401.72" cy="133.39" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1394<br>PSI = -0.252<br>Outcome (real) = -0.179" class="dep-hit" cx="401.72" cy="133.39" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1395<br>PSI = -0.270<br>Outcome (real) = -0.168" class="dep-mark" cx="396.98" cy="132.81" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1395<br>PSI = -0.270<br>Outcome (real) = -0.168" class="dep-hit" cx="396.98" cy="132.81" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1398<br>PSI = -0.256<br>Outcome (real) = 0.125" class="dep-mark" cx="400.72" cy="116.76" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1398<br>PSI = -0.256<br>Outcome (real) = 0.125" class="dep-hit" cx="400.72" cy="116.76" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1400<br>PSI = -0.172<br>Outcome (real) = -0.094" class="dep-mark" cx="423.31" cy="128.77" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1400<br>PSI = -0.172<br>Outcome (real) = -0.094" class="dep-hit" cx="423.31" cy="128.77" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1402<br>PSI = -0.098<br>Outcome (real) = -0.035" class="dep-mark" cx="443.55" cy="125.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1402<br>PSI = -0.098<br>Outcome (real) = -0.035" class="dep-hit" cx="443.55" cy="125.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1404<br>PSI = -0.275<br>Outcome (real) = -0.455" class="dep-mark" cx="395.54" cy="148.51" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1404<br>PSI = -0.275<br>Outcome (real) = -0.455" class="dep-hit" cx="395.54" cy="148.51" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1405<br>PSI = -0.025<br>Outcome (real) = 0.190" class="dep-mark" cx="463.34" cy="113.19" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1405<br>PSI = -0.025<br>Outcome (real) = 0.190" class="dep-hit" cx="463.34" cy="113.19" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1407<br>PSI = -0.788<br>Outcome (real) = -0.956" class="dep-mark" cx="256.62" cy="175.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1407<br>PSI = -0.788<br>Outcome (real) = -0.956" class="dep-hit" cx="256.62" cy="175.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1409<br>PSI = -0.796<br>Outcome (real) = -0.085" class="dep-mark" cx="254.49" cy="128.27" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1409<br>PSI = -0.796<br>Outcome (real) = -0.085" class="dep-hit" cx="254.49" cy="128.27" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1411<br>PSI = 0.067<br>Outcome (real) = 0.479" class="dep-mark" cx="488.23" cy="97.37" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1411<br>PSI = 0.067<br>Outcome (real) = 0.479" class="dep-hit" cx="488.23" cy="97.37" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1413<br>PSI = 0.169<br>Outcome (real) = -0.443" class="dep-mark" cx="515.70" cy="147.86" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1413<br>PSI = 0.169<br>Outcome (real) = -0.443" class="dep-hit" cx="515.70" cy="147.86" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1415<br>PSI = -0.254<br>Outcome (real) = 0.915" class="dep-mark" cx="401.24" cy="73.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1415<br>PSI = -0.254<br>Outcome (real) = 0.915" class="dep-hit" cx="401.24" cy="73.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1418<br>PSI = -0.140<br>Outcome (real) = 0.119" class="dep-mark" cx="432.10" cy="117.09" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1418<br>PSI = -0.140<br>Outcome (real) = 0.119" class="dep-hit" cx="432.10" cy="117.09" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1420<br>PSI = -0.012<br>Outcome (real) = 0.339" class="dep-mark" cx="466.70" cy="105.03" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1420<br>PSI = -0.012<br>Outcome (real) = 0.339" class="dep-hit" cx="466.70" cy="105.03" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1421<br>PSI = 0.016<br>Outcome (real) = 0.052" class="dep-mark" cx="474.30" cy="120.75" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1421<br>PSI = 0.016<br>Outcome (real) = 0.052" class="dep-hit" cx="474.30" cy="120.75" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1424<br>PSI = 0.545<br>Outcome (real) = 1.061" class="dep-mark" cx="617.40" cy="65.44" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1424<br>PSI = 0.545<br>Outcome (real) = 1.061" class="dep-hit" cx="617.40" cy="65.44" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1425<br>PSI = 0.244<br>Outcome (real) = 1.351" class="dep-mark" cx="536.02" cy="49.55" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1425<br>PSI = 0.244<br>Outcome (real) = 1.351" class="dep-hit" cx="536.02" cy="49.55" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1427<br>PSI = -0.965<br>Outcome (real) = 1.419" class="dep-mark" cx="208.82" cy="45.87" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1427<br>PSI = -0.965<br>Outcome (real) = 1.419" class="dep-hit" cx="208.82" cy="45.87" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1429<br>PSI = -0.245<br>Outcome (real) = 0.774" class="dep-mark" cx="403.72" cy="81.19" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1429<br>PSI = -0.245<br>Outcome (real) = 0.774" class="dep-hit" cx="403.72" cy="81.19" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1432<br>PSI = 0.523<br>Outcome (real) = 1.344" class="dep-mark" cx="611.45" cy="49.94" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1432<br>PSI = 0.523<br>Outcome (real) = 1.344" class="dep-hit" cx="611.45" cy="49.94" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1434<br>PSI = -0.037<br>Outcome (real) = -0.744" class="dep-mark" cx="460.03" cy="164.36" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1434<br>PSI = -0.037<br>Outcome (real) = -0.744" class="dep-hit" cx="460.03" cy="164.36" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1435<br>PSI = -0.262<br>Outcome (real) = 0.338" class="dep-mark" cx="399.04" cy="105.06" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1435<br>PSI = -0.262<br>Outcome (real) = 0.338" class="dep-hit" cx="399.04" cy="105.06" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1437<br>PSI = 0.112<br>Outcome (real) = 1.053" class="dep-mark" cx="500.36" cy="65.88" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1437<br>PSI = 0.112<br>Outcome (real) = 1.053" class="dep-hit" cx="500.36" cy="65.88" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1440<br>PSI = -0.423<br>Outcome (real) = -1.315" class="dep-mark" cx="355.64" cy="195.66" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1440<br>PSI = -0.423<br>Outcome (real) = -1.315" class="dep-hit" cx="355.64" cy="195.66" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1441<br>PSI = -0.311<br>Outcome (real) = -2.124" class="dep-mark" cx="385.91" cy="239.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1441<br>PSI = -0.311<br>Outcome (real) = -2.124" class="dep-hit" cx="385.91" cy="239.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1443<br>PSI = 0.017<br>Outcome (real) = -0.596" class="dep-mark" cx="474.53" cy="156.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1443<br>PSI = 0.017<br>Outcome (real) = -0.596" class="dep-hit" cx="474.53" cy="156.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1445<br>PSI = 0.100<br>Outcome (real) = 0.917" class="dep-mark" cx="497.01" cy="73.37" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1445<br>PSI = 0.100<br>Outcome (real) = 0.917" class="dep-hit" cx="497.01" cy="73.37" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1448<br>PSI = -0.267<br>Outcome (real) = -0.747" class="dep-mark" cx="397.80" cy="164.54" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1448<br>PSI = -0.267<br>Outcome (real) = -0.747" class="dep-hit" cx="397.80" cy="164.54" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1449<br>PSI = 0.538<br>Outcome (real) = 1.494" class="dep-mark" cx="615.56" cy="41.70" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1449<br>PSI = 0.538<br>Outcome (real) = 1.494" class="dep-hit" cx="615.56" cy="41.70" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1451<br>PSI = 0.197<br>Outcome (real) = -0.242" class="dep-mark" cx="523.23" cy="136.86" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1451<br>PSI = 0.197<br>Outcome (real) = -0.242" class="dep-hit" cx="523.23" cy="136.86" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1455<br>PSI = -0.245<br>Outcome (real) = 1.708" class="dep-mark" cx="403.67" cy="30.00" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1455<br>PSI = -0.245<br>Outcome (real) = 1.708" class="dep-hit" cx="403.67" cy="30.00" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1457<br>PSI = 0.286<br>Outcome (real) = 0.560" class="dep-mark" cx="547.43" cy="92.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1457<br>PSI = 0.286<br>Outcome (real) = 0.560" class="dep-hit" cx="547.43" cy="92.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1460<br>PSI = 1.048<br>Outcome (real) = 1.780" class="dep-mark" cx="753.73" cy="26.04" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1460<br>PSI = 1.048<br>Outcome (real) = 1.780" class="dep-hit" cx="753.73" cy="26.04" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1466<br>PSI = -0.175<br>Outcome (real) = -0.242" class="dep-mark" cx="422.59" cy="136.86" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1466<br>PSI = -0.175<br>Outcome (real) = -0.242" class="dep-hit" cx="422.59" cy="136.86" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1468<br>PSI = -0.338<br>Outcome (real) = 0.135" class="dep-mark" cx="378.59" cy="116.20" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1468<br>PSI = -0.338<br>Outcome (real) = 0.135" class="dep-hit" cx="378.59" cy="116.20" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1470<br>PSI = -0.880<br>Outcome (real) = 0.141" class="dep-mark" cx="231.74" cy="115.87" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1470<br>PSI = -0.880<br>Outcome (real) = 0.141" class="dep-hit" cx="231.74" cy="115.87" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1471<br>PSI = -0.239<br>Outcome (real) = -0.233" class="dep-mark" cx="405.36" cy="136.39" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1471<br>PSI = -0.239<br>Outcome (real) = -0.233" class="dep-hit" cx="405.36" cy="136.39" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1474<br>PSI = -0.882<br>Outcome (real) = -0.442" class="dep-mark" cx="231.36" cy="147.80" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1474<br>PSI = -0.882<br>Outcome (real) = -0.442" class="dep-hit" cx="231.36" cy="147.80" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1476<br>PSI = -0.209<br>Outcome (real) = 0.417" class="dep-mark" cx="413.32" cy="100.74" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1476<br>PSI = -0.209<br>Outcome (real) = 0.417" class="dep-hit" cx="413.32" cy="100.74" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1478<br>PSI = -0.013<br>Outcome (real) = -0.100" class="dep-mark" cx="466.35" cy="129.06" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1478<br>PSI = -0.013<br>Outcome (real) = -0.100" class="dep-hit" cx="466.35" cy="129.06" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1479<br>PSI = 0.020<br>Outcome (real) = -0.373" class="dep-mark" cx="475.44" cy="144.01" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1479<br>PSI = 0.020<br>Outcome (real) = -0.373" class="dep-hit" cx="475.44" cy="144.01" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1482<br>PSI = 0.745<br>Outcome (real) = 1.780" class="dep-mark" cx="671.57" cy="26.04" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1482<br>PSI = 0.745<br>Outcome (real) = 1.780" class="dep-hit" cx="671.57" cy="26.04" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1483<br>PSI = 0.526<br>Outcome (real) = 0.335" class="dep-mark" cx="612.35" cy="105.21" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1483<br>PSI = 0.526<br>Outcome (real) = 0.335" class="dep-hit" cx="612.35" cy="105.21" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1485<br>PSI = 0.702<br>Outcome (real) = 0.914" class="dep-mark" cx="659.97" cy="73.50" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1485<br>PSI = 0.702<br>Outcome (real) = 0.914" class="dep-hit" cx="659.97" cy="73.50" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1487<br>PSI = -0.232<br>Outcome (real) = 0.787" class="dep-mark" cx="407.09" cy="80.50" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1487<br>PSI = -0.232<br>Outcome (real) = 0.787" class="dep-hit" cx="407.09" cy="80.50" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1489<br>PSI = 0.269<br>Outcome (real) = -1.239" class="dep-mark" cx="542.93" cy="191.51" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1489<br>PSI = 0.269<br>Outcome (real) = -1.239" class="dep-hit" cx="542.93" cy="191.51" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1491<br>PSI = 0.411<br>Outcome (real) = 0.339" class="dep-mark" cx="581.21" cy="105.02" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1491<br>PSI = 0.411<br>Outcome (real) = 0.339" class="dep-hit" cx="581.21" cy="105.02" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1493<br>PSI = 0.296<br>Outcome (real) = -0.097" class="dep-mark" cx="549.98" cy="128.93" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1493<br>PSI = 0.296<br>Outcome (real) = -0.097" class="dep-hit" cx="549.98" cy="128.93" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1495<br>PSI = -0.213<br>Outcome (real) = 0.191" class="dep-mark" cx="412.38" cy="113.13" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1495<br>PSI = -0.213<br>Outcome (real) = 0.191" class="dep-hit" cx="412.38" cy="113.13" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1498<br>PSI = -0.266<br>Outcome (real) = -0.015" class="dep-mark" cx="398.01" cy="124.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1498<br>PSI = -0.266<br>Outcome (real) = -0.015" class="dep-hit" cx="398.01" cy="124.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1500<br>PSI = -0.760<br>Outcome (real) = -0.524" class="dep-mark" cx="264.33" cy="152.32" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1500<br>PSI = -0.760<br>Outcome (real) = -0.524" class="dep-hit" cx="264.33" cy="152.32" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1501<br>PSI = -0.143<br>Outcome (real) = -0.237" class="dep-mark" cx="431.26" cy="136.59" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1501<br>PSI = -0.143<br>Outcome (real) = -0.237" class="dep-hit" cx="431.26" cy="136.59" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1504<br>PSI = 0.374<br>Outcome (real) = -0.523" class="dep-mark" cx="571.27" cy="152.25" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1504<br>PSI = 0.374<br>Outcome (real) = -0.523" class="dep-hit" cx="571.27" cy="152.25" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1506<br>PSI = -0.514<br>Outcome (real) = -1.316" class="dep-mark" cx="330.98" cy="195.73" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1506<br>PSI = -0.514<br>Outcome (real) = -1.316" class="dep-hit" cx="330.98" cy="195.73" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1508<br>PSI = -0.507<br>Outcome (real) = -0.303" class="dep-mark" cx="332.86" cy="140.19" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1508<br>PSI = -0.507<br>Outcome (real) = -0.303" class="dep-hit" cx="332.86" cy="140.19" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1509<br>PSI = -0.570<br>Outcome (real) = 0.047" class="dep-mark" cx="315.78" cy="121.02" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1509<br>PSI = -0.570<br>Outcome (real) = 0.047" class="dep-hit" cx="315.78" cy="121.02" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1511<br>PSI = -1.056<br>Outcome (real) = -0.672" class="dep-mark" cx="184.26" cy="160.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1511<br>PSI = -1.056<br>Outcome (real) = -0.672" class="dep-hit" cx="184.26" cy="160.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1514<br>PSI = -0.392<br>Outcome (real) = -1.975" class="dep-mark" cx="364.00" cy="231.82" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1514<br>PSI = -0.392<br>Outcome (real) = -1.975" class="dep-hit" cx="364.00" cy="231.82" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1516<br>PSI = 0.809<br>Outcome (real) = 1.053" class="dep-mark" cx="689.03" cy="65.91" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1516<br>PSI = 0.809<br>Outcome (real) = 1.053" class="dep-hit" cx="689.03" cy="65.91" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1517<br>PSI = -0.196<br>Outcome (real) = -0.381" class="dep-mark" cx="416.91" cy="144.49" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1517<br>PSI = -0.196<br>Outcome (real) = -0.381" class="dep-hit" cx="416.91" cy="144.49" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1520<br>PSI = -0.015<br>Outcome (real) = 0.048" class="dep-mark" cx="465.90" cy="120.95" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1520<br>PSI = -0.015<br>Outcome (real) = 0.048" class="dep-hit" cx="465.90" cy="120.95" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1522<br>PSI = 0.351<br>Outcome (real) = 1.059" class="dep-mark" cx="565.09" cy="65.56" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1522<br>PSI = 0.351<br>Outcome (real) = 1.059" class="dep-hit" cx="565.09" cy="65.56" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1523<br>PSI = -0.762<br>Outcome (real) = -0.165" class="dep-mark" cx="263.89" cy="132.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1523<br>PSI = -0.762<br>Outcome (real) = -0.165" class="dep-hit" cx="263.89" cy="132.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1526<br>PSI = 0.037<br>Outcome (real) = -0.453" class="dep-mark" cx="480.11" cy="148.42" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1526<br>PSI = 0.037<br>Outcome (real) = -0.453" class="dep-hit" cx="480.11" cy="148.42" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1527<br>PSI = -1.206<br>Outcome (real) = -0.245" class="dep-mark" cx="143.47" cy="137.02" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1527<br>PSI = -1.206<br>Outcome (real) = -0.245" class="dep-hit" cx="143.47" cy="137.02" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1529<br>PSI = -0.460<br>Outcome (real) = 0.269" class="dep-mark" cx="345.50" cy="108.85" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1529<br>PSI = -0.460<br>Outcome (real) = 0.269" class="dep-hit" cx="345.50" cy="108.85" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1531<br>PSI = -0.681<br>Outcome (real) = 0.339" class="dep-mark" cx="285.78" cy="105.04" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1531<br>PSI = -0.681<br>Outcome (real) = 0.339" class="dep-hit" cx="285.78" cy="105.04" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1533<br>PSI = -0.491<br>Outcome (real) = -0.883" class="dep-mark" cx="336.99" cy="171.98" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1533<br>PSI = -0.491<br>Outcome (real) = -0.883" class="dep-hit" cx="336.99" cy="171.98" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1535<br>PSI = 0.099<br>Outcome (real) = 0.119" class="dep-mark" cx="496.91" cy="117.07" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1535<br>PSI = 0.099<br>Outcome (real) = 0.119" class="dep-hit" cx="496.91" cy="117.07" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1537<br>PSI = 0.568<br>Outcome (real) = 0.913" class="dep-mark" cx="623.82" cy="73.59" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1537<br>PSI = 0.568<br>Outcome (real) = 0.913" class="dep-hit" cx="623.82" cy="73.59" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1540<br>PSI = 0.313<br>Outcome (real) = 0.340" class="dep-mark" cx="554.78" cy="104.96" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1540<br>PSI = 0.313<br>Outcome (real) = 0.340" class="dep-hit" cx="554.78" cy="104.96" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1541<br>PSI = -0.511<br>Outcome (real) = -2.032" class="dep-mark" cx="331.69" cy="234.96" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1541<br>PSI = -0.511<br>Outcome (real) = -2.032" class="dep-hit" cx="331.69" cy="234.96" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1544<br>PSI = -0.297<br>Outcome (real) = -0.232" class="dep-mark" cx="389.48" cy="136.30" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1544<br>PSI = -0.297<br>Outcome (real) = -0.232" class="dep-hit" cx="389.48" cy="136.30" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1546<br>PSI = 0.458<br>Outcome (real) = 0.697" class="dep-mark" cx="594.10" cy="85.39" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1546<br>PSI = 0.458<br>Outcome (real) = 0.697" class="dep-hit" cx="594.10" cy="85.39" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1547<br>PSI = -0.280<br>Outcome (real) = -0.097" class="dep-mark" cx="394.17" cy="128.94" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1547<br>PSI = -0.280<br>Outcome (real) = -0.097" class="dep-hit" cx="394.17" cy="128.94" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1550<br>PSI = 0.438<br>Outcome (real) = 0.127" class="dep-mark" cx="588.42" cy="116.61" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1550<br>PSI = 0.438<br>Outcome (real) = 0.127" class="dep-hit" cx="588.42" cy="116.61" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1552<br>PSI = -0.463<br>Outcome (real) = -1.448" class="dep-mark" cx="344.58" cy="202.93" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1552<br>PSI = -0.463<br>Outcome (real) = -1.448" class="dep-hit" cx="344.58" cy="202.93" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1553<br>PSI = 0.300<br>Outcome (real) = -1.177" class="dep-mark" cx="551.09" cy="188.08" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1553<br>PSI = 0.300<br>Outcome (real) = -1.177" class="dep-hit" cx="551.09" cy="188.08" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1556<br>PSI = -0.002<br>Outcome (real) = 0.559" class="dep-mark" cx="469.34" cy="92.97" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1556<br>PSI = -0.002<br>Outcome (real) = 0.559" class="dep-hit" cx="469.34" cy="92.97" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1557<br>PSI = 0.455<br>Outcome (real) = 0.198" class="dep-mark" cx="593.04" cy="112.75" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1557<br>PSI = 0.455<br>Outcome (real) = 0.198" class="dep-hit" cx="593.04" cy="112.75" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1559<br>PSI = -0.307<br>Outcome (real) = -0.168" class="dep-mark" cx="387.03" cy="132.82" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1559<br>PSI = -0.307<br>Outcome (real) = -0.168" class="dep-hit" cx="387.03" cy="132.82" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1562<br>PSI = 0.022<br>Outcome (real) = 0.702" class="dep-mark" cx="476.07" cy="85.12" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1562<br>PSI = 0.022<br>Outcome (real) = 0.702" class="dep-hit" cx="476.07" cy="85.12" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1566<br>PSI = -0.356<br>Outcome (real) = 1.567" class="dep-mark" cx="373.76" cy="37.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1566<br>PSI = -0.356<br>Outcome (real) = 1.567" class="dep-hit" cx="373.76" cy="37.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1567<br>PSI = 0.030<br>Outcome (real) = -0.092" class="dep-mark" cx="478.18" cy="128.64" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1567<br>PSI = 0.030<br>Outcome (real) = -0.092" class="dep-hit" cx="478.18" cy="128.64" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1570<br>PSI = -0.545<br>Outcome (real) = 0.057" class="dep-mark" cx="322.58" cy="120.46" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1570<br>PSI = -0.545<br>Outcome (real) = 0.057" class="dep-hit" cx="322.58" cy="120.46" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1571<br>PSI = -0.985<br>Outcome (real) = -0.891" class="dep-mark" cx="203.39" cy="172.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1571<br>PSI = -0.985<br>Outcome (real) = -0.891" class="dep-hit" cx="203.39" cy="172.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1574<br>PSI = 0.192<br>Outcome (real) = 0.269" class="dep-mark" cx="522.00" cy="108.85" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1574<br>PSI = 0.192<br>Outcome (real) = 0.269" class="dep-hit" cx="522.00" cy="108.85" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1575<br>PSI = -0.763<br>Outcome (real) = -0.519" class="dep-mark" cx="263.41" cy="152.06" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1575<br>PSI = -0.763<br>Outcome (real) = -0.519" class="dep-hit" cx="263.41" cy="152.06" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1578<br>PSI = -0.461<br>Outcome (real) = -0.092" class="dep-mark" cx="345.17" cy="128.63" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1578<br>PSI = -0.461<br>Outcome (real) = -0.092" class="dep-hit" cx="345.17" cy="128.63" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1580<br>PSI = 1.107<br>Outcome (real) = 1.853" class="dep-mark" cx="769.71" cy="22.05" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1580<br>PSI = 1.107<br>Outcome (real) = 1.853" class="dep-hit" cx="769.71" cy="22.05" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1581<br>PSI = -0.341<br>Outcome (real) = 0.270" class="dep-mark" cx="377.74" cy="108.83" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1581<br>PSI = -0.341<br>Outcome (real) = 0.270" class="dep-hit" cx="377.74" cy="108.83" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1584<br>PSI = -1.250<br>Outcome (real) = 0.135" class="dep-mark" cx="131.60" cy="116.18" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1584<br>PSI = -1.250<br>Outcome (real) = 0.135" class="dep-hit" cx="131.60" cy="116.18" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1586<br>PSI = 0.146<br>Outcome (real) = -0.451" class="dep-mark" cx="509.44" cy="148.30" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1586<br>PSI = 0.146<br>Outcome (real) = -0.451" class="dep-hit" cx="509.44" cy="148.30" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1587<br>PSI = -0.338<br>Outcome (real) = -0.731" class="dep-mark" cx="378.63" cy="163.68" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1587<br>PSI = -0.338<br>Outcome (real) = -0.731" class="dep-hit" cx="378.63" cy="163.68" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1590<br>PSI = 0.309<br>Outcome (real) = -1.102" class="dep-mark" cx="553.66" cy="184.00" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1590<br>PSI = 0.309<br>Outcome (real) = -1.102" class="dep-hit" cx="553.66" cy="184.00" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1592<br>PSI = 0.077<br>Outcome (real) = 0.698" class="dep-mark" cx="490.72" cy="85.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1592<br>PSI = 0.077<br>Outcome (real) = 0.698" class="dep-hit" cx="490.72" cy="85.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1594<br>PSI = 0.130<br>Outcome (real) = 0.333" class="dep-mark" cx="505.07" cy="105.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1594<br>PSI = 0.130<br>Outcome (real) = 0.333" class="dep-hit" cx="505.07" cy="105.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1595<br>PSI = -0.388<br>Outcome (real) = -2.463" class="dep-mark" cx="364.95" cy="258.57" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1595<br>PSI = -0.388<br>Outcome (real) = -2.463" class="dep-hit" cx="364.95" cy="258.57" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1597<br>PSI = -0.665<br>Outcome (real) = -0.236" class="dep-mark" cx="289.96" cy="136.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1597<br>PSI = -0.665<br>Outcome (real) = -0.236" class="dep-hit" cx="289.96" cy="136.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1599<br>PSI = -0.136<br>Outcome (real) = -0.168" class="dep-mark" cx="433.09" cy="132.79" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1599<br>PSI = -0.136<br>Outcome (real) = -0.168" class="dep-hit" cx="433.09" cy="132.79" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1601<br>PSI = -0.386<br>Outcome (real) = 0.484" class="dep-mark" cx="365.60" cy="97.10" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1601<br>PSI = -0.386<br>Outcome (real) = 0.484" class="dep-hit" cx="365.60" cy="97.10" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1604<br>PSI = -0.157<br>Outcome (real) = -1.104" class="dep-mark" cx="427.49" cy="184.09" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1604<br>PSI = -0.157<br>Outcome (real) = -1.104" class="dep-hit" cx="427.49" cy="184.09" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1606<br>PSI = 0.064<br>Outcome (real) = -0.385" class="dep-mark" cx="487.23" cy="144.71" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1606<br>PSI = 0.064<br>Outcome (real) = -0.385" class="dep-hit" cx="487.23" cy="144.71" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1608<br>PSI = 0.263<br>Outcome (real) = 0.276" class="dep-mark" cx="541.17" cy="108.47" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1608<br>PSI = 0.263<br>Outcome (real) = 0.276" class="dep-hit" cx="541.17" cy="108.47" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1610<br>PSI = -0.129<br>Outcome (real) = -0.379" class="dep-mark" cx="435.08" cy="144.35" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1610<br>PSI = -0.129<br>Outcome (real) = -0.379" class="dep-hit" cx="435.08" cy="144.35" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1612<br>PSI = -0.388<br>Outcome (real) = 0.141" class="dep-mark" cx="364.93" cy="115.85" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1612<br>PSI = -0.388<br>Outcome (real) = 0.141" class="dep-hit" cx="364.93" cy="115.85" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1614<br>PSI = -0.072<br>Outcome (real) = 0.136" class="dep-mark" cx="450.48" cy="116.14" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1614<br>PSI = -0.072<br>Outcome (real) = 0.136" class="dep-hit" cx="450.48" cy="116.14" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1615<br>PSI = -0.385<br>Outcome (real) = -0.010" class="dep-mark" cx="365.87" cy="124.12" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1615<br>PSI = -0.385<br>Outcome (real) = -0.010" class="dep-hit" cx="365.87" cy="124.12" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1618<br>PSI = 0.142<br>Outcome (real) = -0.170" class="dep-mark" cx="508.33" cy="132.89" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1618<br>PSI = 0.142<br>Outcome (real) = -0.170" class="dep-hit" cx="508.33" cy="132.89" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1619<br>PSI = 0.651<br>Outcome (real) = 0.672" class="dep-mark" cx="646.12" cy="86.79" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1619<br>PSI = 0.651<br>Outcome (real) = 0.672" class="dep-hit" cx="646.12" cy="86.79" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1622<br>PSI = -0.363<br>Outcome (real) = -0.662" class="dep-mark" cx="371.64" cy="159.86" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1622<br>PSI = -0.363<br>Outcome (real) = -0.662" class="dep-hit" cx="371.64" cy="159.86" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1624<br>PSI = 0.441<br>Outcome (real) = -0.308" class="dep-mark" cx="589.24" cy="140.50" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1624<br>PSI = 0.441<br>Outcome (real) = -0.308" class="dep-hit" cx="589.24" cy="140.50" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1625<br>PSI = 0.266<br>Outcome (real) = 0.490" class="dep-mark" cx="542.03" cy="96.73" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1625<br>PSI = 0.266<br>Outcome (real) = 0.490" class="dep-hit" cx="542.03" cy="96.73" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1627<br>PSI = -0.377<br>Outcome (real) = -0.161" class="dep-mark" cx="367.84" cy="132.43" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1627<br>PSI = -0.377<br>Outcome (real) = -0.161" class="dep-hit" cx="367.84" cy="132.43" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1630<br>PSI = 0.091<br>Outcome (real) = 0.056" class="dep-mark" cx="494.71" cy="120.53" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1630<br>PSI = 0.091<br>Outcome (real) = 0.056" class="dep-hit" cx="494.71" cy="120.53" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1631<br>PSI = 0.610<br>Outcome (real) = 1.635" class="dep-mark" cx="635.07" cy="33.99" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1631<br>PSI = 0.610<br>Outcome (real) = 1.635" class="dep-hit" cx="635.07" cy="33.99" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1634<br>PSI = -0.625<br>Outcome (real) = 0.046" class="dep-mark" cx="300.78" cy="121.09" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1634<br>PSI = -0.625<br>Outcome (real) = 0.046" class="dep-hit" cx="300.78" cy="121.09" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1636<br>PSI = -0.049<br>Outcome (real) = 1.495" class="dep-mark" cx="456.61" cy="41.66" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1636<br>PSI = -0.049<br>Outcome (real) = 1.495" class="dep-hit" cx="456.61" cy="41.66" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1638<br>PSI = -0.063<br>Outcome (real) = -0.026" class="dep-mark" cx="453.06" cy="125.03" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1638<br>PSI = -0.063<br>Outcome (real) = -0.026" class="dep-hit" cx="453.06" cy="125.03" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1639<br>PSI = -0.572<br>Outcome (real) = 0.185" class="dep-mark" cx="315.10" cy="113.45" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1639<br>PSI = -0.572<br>Outcome (real) = 0.185" class="dep-hit" cx="315.10" cy="113.45" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1642<br>PSI = 0.205<br>Outcome (real) = 0.483" class="dep-mark" cx="525.49" cy="97.14" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1642<br>PSI = 0.205<br>Outcome (real) = 0.483" class="dep-hit" cx="525.49" cy="97.14" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1643<br>PSI = 0.113<br>Outcome (real) = 0.473" class="dep-mark" cx="500.50" cy="97.65" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1643<br>PSI = 0.113<br>Outcome (real) = 0.473" class="dep-hit" cx="500.50" cy="97.65" r="9" fill="#2a78d6" opacity="0"/>
+<circle data-tip="Person #1645<br>PSI = 0.454<br>Outcome (real) = 1.353" class="dep-mark" cx="592.96" cy="49.48" r="3.5" fill="#2a78d6" opacity="0.75"/>
+      <circle data-tip="Person #1645<br>PSI = 0.454<br>Outcome (real) = 1.353" class="dep-hit" cx="592.96" cy="49.48" r="9" fill="#2a78d6" opacity="0"/>
+        <text class="axis-label" x="64.00" y="308" text-anchor="middle">-1.50</text>
+<text class="axis-label" x="199.33" y="308" text-anchor="middle">-1.00</text>
+<text class="axis-label" x="334.67" y="308" text-anchor="middle">-0.50</text>
+<text class="axis-label" x="470.00" y="308" text-anchor="middle">0.00</text>
+<text class="axis-label" x="605.33" y="308" text-anchor="middle">0.50</text>
+<text class="axis-label" x="740.67" y="308" text-anchor="middle">1.00</text>
+<text class="axis-label" x="876.00" y="308" text-anchor="middle">1.50</text>
+        <text class="axis-label" x="470.00" y="336" text-anchor="middle">PSI</text>
+        <text class="axis-label" x="18" y="24" transform="rotate(-90 18 24)" text-anchor="end">Outcome (real)</text>
+      </svg>
+      
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot" style="background:#2a78d6"></span>Real complete-case person (n=422)</div>
+      <div class="legend-item"><span class="legend-swatch" style="border-color:#eb6834"></span>Fitted line: y = -0.001 + 1.006×PSI</div>
+    </div>
+      <table class="data-table" id="additive-table"><thead><tr><th>Person</th><th>PSI</th><th>Outcome (real)</th></tr></thead>
+        <tbody><tr><td>#784</td><td>0.200</td><td>-0.663</td></tr><tr><td>#786</td><td>-0.065</td><td>-0.669</td></tr><tr><td>#788</td><td>0.455</td><td>0.840</td></tr><tr><td>#789</td><td>-0.175</td><td>-1.102</td></tr><tr><td>#792</td><td>0.307</td><td>-0.170</td></tr><tr><td>#793</td><td>-0.075</td><td>-0.610</td></tr><tr><td>#795</td><td>-0.151</td><td>-0.305</td></tr><tr><td>#797</td><td>0.131</td><td>0.123</td></tr><tr><td>#800</td><td>-0.078</td><td>1.563</td></tr><tr><td>#802</td><td>-0.047</td><td>-0.378</td></tr><tr><td>#804</td><td>0.280</td><td>1.130</td></tr><tr><td>#806</td><td>0.177</td><td>0.917</td></tr><tr><td>#807</td><td>0.467</td><td>0.040</td></tr><tr><td>#810</td><td>-0.067</td><td>0.272</td></tr><tr><td>#811</td><td>-0.597</td><td>0.338</td></tr><tr><td>#814</td><td>-0.099</td><td>-0.670</td></tr><tr><td>#816</td><td>-0.340</td><td>0.476</td></tr><tr><td>#817</td><td>-0.484</td><td>0.054</td></tr><tr><td>#819</td><td>-0.121</td><td>0.487</td></tr><tr><td>#822</td><td>-1.476</td><td>-1.318</td></tr><tr><td>#824</td><td>-0.079</td><td>-1.253</td></tr><tr><td>#826</td><td>0.169</td><td>0.345</td></tr><tr><td>#827</td><td>-0.549</td><td>-1.009</td></tr><tr><td>#830</td><td>0.516</td><td>0.124</td></tr><tr><td>#832</td><td>-0.084</td><td>0.705</td></tr><tr><td>#834</td><td>0.039</td><td>-0.309</td></tr><tr><td>#836</td><td>0.327</td><td>-0.163</td></tr><tr><td>#838</td><td>0.505</td><td>0.847</td></tr><tr><td>#839</td><td>-0.432</td><td>0.835</td></tr><tr><td>#842</td><td>0.056</td><td>0.054</td></tr><tr><td>#844</td><td>-0.130</td><td>0.041</td></tr><tr><td>#846</td><td>-0.352</td><td>-0.234</td></tr><tr><td>#847</td><td>0.311</td><td>0.772</td></tr><tr><td>#849</td><td>0.191</td><td>-0.374</td></tr><tr><td>#852</td><td>-0.146</td><td>-0.453</td></tr><tr><td>#854</td><td>-0.729</td><td>0.480</td></tr><tr><td>#856</td><td>0.093</td><td>0.626</td></tr><tr><td>#857</td><td>0.094</td><td>-0.311</td></tr><tr><td>#859</td><td>-0.049</td><td>0.191</td></tr><tr><td>#861</td><td>-0.472</td><td>0.267</td></tr><tr><td>#864</td><td>-0.080</td><td>-1.829</td></tr><tr><td>#865</td><td>0.063</td><td>-0.168</td></tr><tr><td>#867</td><td>-0.119</td><td>0.049</td></tr><tr><td>#870</td><td>-0.022</td><td>-0.960</td></tr><tr><td>#871</td><td>-0.150</td><td>-0.742</td></tr><tr><td>#873</td><td>0.220</td><td>-0.173</td></tr><tr><td>#876</td><td>0.446</td><td>0.628</td></tr><tr><td>#878</td><td>-0.096</td><td>-0.237</td></tr><tr><td>#879</td><td>0.027</td><td>1.192</td></tr><tr><td>#881</td><td>0.052</td><td>-0.103</td></tr><tr><td>#884</td><td>-0.316</td><td>-0.588</td></tr><tr><td>#886</td><td>0.066</td><td>-0.302</td></tr><tr><td>#887</td><td>0.262</td><td>-0.234</td></tr><tr><td>#890</td><td>0.543</td><td>1.130</td></tr><tr><td>#892</td><td>0.213</td><td>0.628</td></tr><tr><td>#894</td><td>-0.250</td><td>0.406</td></tr><tr><td>#896</td><td>0.447</td><td>-0.023</td></tr><tr><td>#897</td><td>0.014</td><td>-0.239</td></tr><tr><td>#900</td><td>-0.199</td><td>-1.032</td></tr><tr><td>#902</td><td>-0.598</td><td>-0.092</td></tr><tr><td>#904</td><td>0.019</td><td>0.986</td></tr><tr><td>#905</td><td>-0.754</td><td>0.062</td></tr><tr><td>#907</td><td>-0.237</td><td>-0.234</td></tr><tr><td>#910</td><td>-0.101</td><td>0.412</td></tr><tr><td>#911</td><td>0.365</td><td>-0.102</td></tr><tr><td>#915</td><td>0.258</td><td>0.627</td></tr><tr><td>#918</td><td>0.357</td><td>1.203</td></tr><tr><td>#920</td><td>0.298</td><td>0.122</td></tr><tr><td>#922</td><td>-0.146</td><td>-0.379</td></tr><tr><td>#923</td><td>-0.259</td><td>-2.321</td></tr><tr><td>#925</td><td>0.443</td><td>1.270</td></tr><tr><td>#927</td><td>0.349</td><td>1.344</td></tr><tr><td>#929</td><td>0.281</td><td>0.480</td></tr><tr><td>#931</td><td>0.364</td><td>0.916</td></tr><tr><td>#933</td><td>0.292</td><td>-0.091</td></tr><tr><td>#935</td><td>0.129</td><td>-0.164</td></tr><tr><td>#938</td><td>0.398</td><td>0.057</td></tr><tr><td>#939</td><td>-0.010</td><td>-0.596</td></tr><tr><td>#942</td><td>0.065</td><td>-0.221</td></tr><tr><td>#944</td><td>0.030</td><td>0.844</td></tr><tr><td>#946</td><td>0.385</td><td>0.693</td></tr><tr><td>#947</td><td>-0.147</td><td>-0.379</td></tr><tr><td>#949</td><td>0.409</td><td>0.764</td></tr><tr><td>#954</td><td>0.610</td><td>0.486</td></tr><tr><td>#957</td><td>0.487</td><td>1.636</td></tr><tr><td>#960</td><td>0.329</td><td>-0.610</td></tr><tr><td>#962</td><td>-0.225</td><td>-0.379</td></tr><tr><td>#964</td><td>0.183</td><td>0.178</td></tr><tr><td>#966</td><td>0.724</td><td>0.766</td></tr><tr><td>#967</td><td>-0.038</td><td>-0.093</td></tr><tr><td>#970</td><td>0.348</td><td>-0.447</td></tr><tr><td>#972</td><td>-0.301</td><td>-0.379</td></tr><tr><td>#974</td><td>0.269</td><td>-0.094</td></tr><tr><td>#975</td><td>0.065</td><td>0.621</td></tr><tr><td>#978</td><td>0.183</td><td>-0.308</td></tr><tr><td>#979</td><td>0.508</td><td>-0.163</td></tr><tr><td>#981</td><td>-0.065</td><td>-1.102</td></tr><tr><td>#983</td><td>0.627</td><td>-0.161</td></tr><tr><td>#986</td><td>-0.514</td><td>-1.098</td></tr><tr><td>#988</td><td>-0.031</td><td>0.196</td></tr><tr><td>#989</td><td>0.333</td><td>-0.664</td></tr><tr><td>#991</td><td>-0.122</td><td>-0.453</td></tr><tr><td>#993</td><td>-0.050</td><td>-0.957</td></tr><tr><td>#995</td><td>0.213</td><td>0.478</td></tr><tr><td>#998</td><td>0.001</td><td>-1.315</td></tr><tr><td>#1000</td><td>0.131</td><td>1.557</td></tr><tr><td>#1001</td><td>-0.317</td><td>-0.163</td></tr><tr><td>#1003</td><td>-0.488</td><td>-1.534</td></tr><tr><td>#1006</td><td>-0.239</td><td>-0.596</td></tr><tr><td>#1007</td><td>0.187</td><td>0.623</td></tr><tr><td>#1010</td><td>0.477</td><td>0.916</td></tr><tr><td>#1012</td><td>-0.668</td><td>-1.759</td></tr><tr><td>#1014</td><td>0.290</td><td>1.063</td></tr><tr><td>#1015</td><td>0.559</td><td>1.853</td></tr><tr><td>#1017</td><td>0.344</td><td>0.483</td></tr><tr><td>#1022</td><td>0.181</td><td>0.271</td></tr><tr><td>#1024</td><td>0.141</td><td>0.910</td></tr><tr><td>#1026</td><td>0.255</td><td>-0.672</td></tr><tr><td>#1028</td><td>0.238</td><td>-0.020</td></tr><tr><td>#1029</td><td>-0.279</td><td>-0.239</td></tr><tr><td>#1032</td><td>0.150</td><td>0.326</td></tr><tr><td>#1034</td><td>-0.054</td><td>0.626</td></tr><tr><td>#1036</td><td>-0.109</td><td>0.770</td></tr><tr><td>#1038</td><td>0.374</td><td>0.698</td></tr><tr><td>#1040</td><td>-0.293</td><td>-1.312</td></tr><tr><td>#1042</td><td>0.521</td><td>1.564</td></tr><tr><td>#1044</td><td>-0.098</td><td>0.773</td></tr><tr><td>#1045</td><td>0.049</td><td>-0.017</td></tr><tr><td>#1048</td><td>-0.151</td><td>0.112</td></tr><tr><td>#1050</td><td>0.193</td><td>-0.886</td></tr><tr><td>#1052</td><td>-0.165</td><td>-0.017</td></tr><tr><td>#1054</td><td>0.096</td><td>-0.457</td></tr><tr><td>#1055</td><td>0.007</td><td>-0.370</td></tr><tr><td>#1057</td><td>0.380</td><td>0.628</td></tr><tr><td>#1060</td><td>0.164</td><td>0.619</td></tr><tr><td>#1061</td><td>0.061</td><td>0.694</td></tr><tr><td>#1063</td><td>0.063</td><td>0.838</td></tr><tr><td>#1066</td><td>0.275</td><td>1.413</td></tr><tr><td>#1068</td><td>0.149</td><td>0.045</td></tr><tr><td>#1070</td><td>0.279</td><td>1.052</td></tr><tr><td>#1072</td><td>0.252</td><td>1.491</td></tr><tr><td>#1074</td><td>-0.058</td><td>-1.252</td></tr><tr><td>#1078</td><td>-0.917</td><td>-2.462</td></tr><tr><td>#1080</td><td>0.193</td><td>-0.304</td></tr><tr><td>#1081</td><td>0.079</td><td>-0.599</td></tr><tr><td>#1084</td><td>-0.140</td><td>-0.241</td></tr><tr><td>#1085</td><td>0.402</td><td>0.332</td></tr><tr><td>#1088</td><td>-0.702</td><td>1.418</td></tr><tr><td>#1090</td><td>0.311</td><td>0.554</td></tr><tr><td>#1091</td><td>-0.756</td><td>-1.314</td></tr><tr><td>#1094</td><td>0.278</td><td>0.056</td></tr><tr><td>#1096</td><td>0.418</td><td>-0.095</td></tr><tr><td>#1098</td><td>0.148</td><td>-0.172</td></tr><tr><td>#1099</td><td>-0.360</td><td>0.121</td></tr><tr><td>#1102</td><td>0.078</td><td>0.490</td></tr><tr><td>#1103</td><td>-0.131</td><td>-0.232</td></tr><tr><td>#1106</td><td>-0.849</td><td>-1.606</td></tr><tr><td>#1108</td><td>-0.294</td><td>-0.245</td></tr><tr><td>#1109</td><td>0.494</td><td>0.481</td></tr><tr><td>#1112</td><td>-0.356</td><td>-1.105</td></tr><tr><td>#1114</td><td>0.667</td><td>0.412</td></tr><tr><td>#1115</td><td>0.285</td><td>-0.079</td></tr><tr><td>#1119</td><td>-0.215</td><td>1.564</td></tr><tr><td>#1121</td><td>0.414</td><td>0.554</td></tr><tr><td>#1123</td><td>0.225</td><td>0.473</td></tr><tr><td>#1125</td><td>-0.011</td><td>-0.528</td></tr><tr><td>#1127</td><td>-0.180</td><td>-2.040</td></tr><tr><td>#1129</td><td>-0.779</td><td>-1.746</td></tr><tr><td>#1131</td><td>0.099</td><td>1.197</td></tr><tr><td>#1133</td><td>-0.488</td><td>-2.181</td></tr><tr><td>#1136</td><td>-0.310</td><td>-1.451</td></tr><tr><td>#1137</td><td>0.116</td><td>-0.377</td></tr><tr><td>#1140</td><td>-0.231</td><td>-0.878</td></tr><tr><td>#1141</td><td>-0.437</td><td>-1.327</td></tr><tr><td>#1144</td><td>-0.310</td><td>-1.390</td></tr><tr><td>#1145</td><td>0.304</td><td>1.780</td></tr><tr><td>#1148</td><td>0.334</td><td>0.840</td></tr><tr><td>#1150</td><td>0.410</td><td>0.474</td></tr><tr><td>#1152</td><td>0.144</td><td>-0.241</td></tr><tr><td>#1154</td><td>-0.094</td><td>0.985</td></tr><tr><td>#1155</td><td>-0.359</td><td>-0.673</td></tr><tr><td>#1158</td><td>-0.109</td><td>-0.885</td></tr><tr><td>#1159</td><td>-0.055</td><td>1.417</td></tr><tr><td>#1162</td><td>1.101</td><td>1.418</td></tr><tr><td>#1164</td><td>-0.289</td><td>-1.173</td></tr><tr><td>#1166</td><td>-0.261</td><td>-1.035</td></tr><tr><td>#1167</td><td>0.145</td><td>-0.746</td></tr><tr><td>#1170</td><td>0.889</td><td>0.708</td></tr><tr><td>#1171</td><td>0.356</td><td>0.480</td></tr><tr><td>#1174</td><td>-0.389</td><td>0.395</td></tr><tr><td>#1175</td><td>-0.553</td><td>-2.246</td></tr><tr><td>#1177</td><td>-0.603</td><td>-0.453</td></tr><tr><td>#1179</td><td>-0.938</td><td>-0.163</td></tr><tr><td>#1181</td><td>0.327</td><td>0.406</td></tr><tr><td>#1183</td><td>0.222</td><td>-1.391</td></tr><tr><td>#1186</td><td>-0.263</td><td>-1.605</td></tr><tr><td>#1187</td><td>0.683</td><td>1.853</td></tr><tr><td>#1189</td><td>-0.647</td><td>-1.025</td></tr><tr><td>#1191</td><td>0.874</td><td>-0.017</td></tr><tr><td>#1193</td><td>0.461</td><td>-0.601</td></tr><tr><td>#1196</td><td>0.175</td><td>-0.163</td></tr><tr><td>#1198</td><td>-0.300</td><td>-1.092</td></tr><tr><td>#1200</td><td>0.286</td><td>-0.675</td></tr><tr><td>#1202</td><td>-0.318</td><td>0.469</td></tr><tr><td>#1204</td><td>0.242</td><td>0.200</td></tr><tr><td>#1205</td><td>-0.100</td><td>-0.521</td></tr><tr><td>#1207</td><td>0.977</td><td>1.349</td></tr><tr><td>#1209</td><td>0.631</td><td>1.125</td></tr><tr><td>#1211</td><td>0.872</td><td>1.275</td></tr><tr><td>#1214</td><td>-0.428</td><td>-1.599</td></tr><tr><td>#1216</td><td>-0.063</td><td>-0.100</td></tr><tr><td>#1218</td><td>0.226</td><td>-0.026</td></tr><tr><td>#1219</td><td>0.771</td><td>1.136</td></tr><tr><td>#1222</td><td>0.366</td><td>0.341</td></tr><tr><td>#1224</td><td>-0.106</td><td>0.270</td></tr><tr><td>#1226</td><td>0.265</td><td>0.625</td></tr><tr><td>#1228</td><td>0.216</td><td>-0.234</td></tr><tr><td>#1230</td><td>-0.065</td><td>-0.673</td></tr><tr><td>#1231</td><td>0.499</td><td>0.254</td></tr><tr><td>#1234</td><td>0.070</td><td>-0.395</td></tr><tr><td>#1236</td><td>0.131</td><td>0.618</td></tr><tr><td>#1238</td><td>-0.494</td><td>-1.398</td></tr><tr><td>#1239</td><td>0.253</td><td>-0.814</td></tr><tr><td>#1242</td><td>-0.253</td><td>-0.732</td></tr><tr><td>#1243</td><td>0.203</td><td>-0.458</td></tr><tr><td>#1246</td><td>0.100</td><td>-1.096</td></tr><tr><td>#1247</td><td>0.116</td><td>0.409</td></tr><tr><td>#1250</td><td>0.785</td><td>0.678</td></tr><tr><td>#1252</td><td>0.792</td><td>0.978</td></tr><tr><td>#1254</td><td>0.071</td><td>0.043</td></tr><tr><td>#1255</td><td>0.903</td><td>0.845</td></tr><tr><td>#1258</td><td>0.268</td><td>-0.307</td></tr><tr><td>#1260</td><td>-0.295</td><td>0.560</td></tr><tr><td>#1262</td><td>0.020</td><td>0.114</td></tr><tr><td>#1263</td><td>0.384</td><td>-0.090</td></tr><tr><td>#1265</td><td>-0.704</td><td>-0.884</td></tr><tr><td>#1268</td><td>-0.525</td><td>-1.105</td></tr><tr><td>#1269</td><td>0.101</td><td>-0.815</td></tr><tr><td>#1272</td><td>0.162</td><td>-0.517</td></tr><tr><td>#1274</td><td>0.092</td><td>0.230</td></tr><tr><td>#1275</td><td>0.140</td><td>-0.614</td></tr><tr><td>#1278</td><td>0.245</td><td>0.482</td></tr><tr><td>#1280</td><td>0.089</td><td>0.266</td></tr><tr><td>#1282</td><td>-0.196</td><td>-0.956</td></tr><tr><td>#1283</td><td>-0.181</td><td>-0.388</td></tr><tr><td>#1285</td><td>-0.399</td><td>0.687</td></tr><tr><td>#1288</td><td>0.058</td><td>0.059</td></tr><tr><td>#1289</td><td>0.238</td><td>1.061</td></tr><tr><td>#1291</td><td>-0.273</td><td>-0.753</td></tr><tr><td>#1293</td><td>-0.560</td><td>-0.743</td></tr><tr><td>#1296</td><td>-0.135</td><td>0.840</td></tr><tr><td>#1298</td><td>-0.340</td><td>-0.159</td></tr><tr><td>#1300</td><td>-0.505</td><td>0.416</td></tr><tr><td>#1302</td><td>0.488</td><td>0.479</td></tr><tr><td>#1304</td><td>-0.234</td><td>0.192</td></tr><tr><td>#1306</td><td>0.824</td><td>0.028</td></tr><tr><td>#1308</td><td>0.012</td><td>-0.526</td></tr><tr><td>#1310</td><td>0.080</td><td>0.480</td></tr><tr><td>#1312</td><td>-0.278</td><td>-0.236</td></tr><tr><td>#1314</td><td>0.022</td><td>-0.018</td></tr><tr><td>#1316</td><td>-0.266</td><td>0.917</td></tr><tr><td>#1318</td><td>0.709</td><td>1.355</td></tr><tr><td>#1320</td><td>0.231</td><td>-0.389</td></tr><tr><td>#1322</td><td>0.559</td><td>1.706</td></tr><tr><td>#1323</td><td>0.100</td><td>-0.739</td></tr><tr><td>#1326</td><td>0.255</td><td>-0.447</td></tr><tr><td>#1328</td><td>0.601</td><td>1.640</td></tr><tr><td>#1329</td><td>0.197</td><td>0.847</td></tr><tr><td>#1331</td><td>-0.307</td><td>0.200</td></tr><tr><td>#1333</td><td>-0.023</td><td>-0.455</td></tr><tr><td>#1335</td><td>0.420</td><td>0.266</td></tr><tr><td>#1337</td><td>-0.029</td><td>-0.521</td></tr><tr><td>#1340</td><td>0.189</td><td>-0.447</td></tr><tr><td>#1342</td><td>-0.161</td><td>-0.744</td></tr><tr><td>#1344</td><td>-0.262</td><td>-0.594</td></tr><tr><td>#1345</td><td>-0.347</td><td>-0.738</td></tr><tr><td>#1347</td><td>-0.391</td><td>0.627</td></tr><tr><td>#1350</td><td>0.066</td><td>-0.095</td></tr><tr><td>#1351</td><td>-0.397</td><td>-0.455</td></tr><tr><td>#1354</td><td>-0.192</td><td>-0.450</td></tr><tr><td>#1356</td><td>-0.031</td><td>0.196</td></tr><tr><td>#1358</td><td>-0.450</td><td>-0.393</td></tr><tr><td>#1359</td><td>-0.117</td><td>-0.956</td></tr><tr><td>#1361</td><td>-0.419</td><td>-0.530</td></tr><tr><td>#1363</td><td>-0.547</td><td>-1.747</td></tr><tr><td>#1365</td><td>-0.325</td><td>-0.742</td></tr><tr><td>#1368</td><td>-0.206</td><td>-0.739</td></tr><tr><td>#1369</td><td>-0.015</td><td>-0.808</td></tr><tr><td>#1371</td><td>0.346</td><td>0.276</td></tr><tr><td>#1374</td><td>0.320</td><td>-0.452</td></tr><tr><td>#1376</td><td>-0.396</td><td>-2.040</td></tr><tr><td>#1378</td><td>0.067</td><td>0.346</td></tr><tr><td>#1380</td><td>0.731</td><td>0.978</td></tr><tr><td>#1381</td><td>0.550</td><td>1.420</td></tr><tr><td>#1384</td><td>0.784</td><td>0.334</td></tr><tr><td>#1385</td><td>0.413</td><td>-0.088</td></tr><tr><td>#1387</td><td>-0.131</td><td>-1.314</td></tr><tr><td>#1389</td><td>-0.526</td><td>1.569</td></tr><tr><td>#1391</td><td>0.325</td><td>1.199</td></tr><tr><td>#1394</td><td>-0.252</td><td>-0.179</td></tr><tr><td>#1395</td><td>-0.270</td><td>-0.168</td></tr><tr><td>#1398</td><td>-0.256</td><td>0.125</td></tr><tr><td>#1400</td><td>-0.172</td><td>-0.094</td></tr><tr><td>#1402</td><td>-0.098</td><td>-0.035</td></tr><tr><td>#1404</td><td>-0.275</td><td>-0.455</td></tr><tr><td>#1405</td><td>-0.025</td><td>0.190</td></tr><tr><td>#1407</td><td>-0.788</td><td>-0.956</td></tr><tr><td>#1409</td><td>-0.796</td><td>-0.085</td></tr><tr><td>#1411</td><td>0.067</td><td>0.479</td></tr><tr><td>#1413</td><td>0.169</td><td>-0.443</td></tr><tr><td>#1415</td><td>-0.254</td><td>0.915</td></tr><tr><td>#1418</td><td>-0.140</td><td>0.119</td></tr><tr><td>#1420</td><td>-0.012</td><td>0.339</td></tr><tr><td>#1421</td><td>0.016</td><td>0.052</td></tr><tr><td>#1424</td><td>0.545</td><td>1.061</td></tr><tr><td>#1425</td><td>0.244</td><td>1.351</td></tr><tr><td>#1427</td><td>-0.965</td><td>1.419</td></tr><tr><td>#1429</td><td>-0.245</td><td>0.774</td></tr><tr><td>#1432</td><td>0.523</td><td>1.344</td></tr><tr><td>#1434</td><td>-0.037</td><td>-0.744</td></tr><tr><td>#1435</td><td>-0.262</td><td>0.338</td></tr><tr><td>#1437</td><td>0.112</td><td>1.053</td></tr><tr><td>#1440</td><td>-0.423</td><td>-1.315</td></tr><tr><td>#1441</td><td>-0.311</td><td>-2.124</td></tr><tr><td>#1443</td><td>0.017</td><td>-0.596</td></tr><tr><td>#1445</td><td>0.100</td><td>0.917</td></tr><tr><td>#1448</td><td>-0.267</td><td>-0.747</td></tr><tr><td>#1449</td><td>0.538</td><td>1.494</td></tr><tr><td>#1451</td><td>0.197</td><td>-0.242</td></tr><tr><td>#1455</td><td>-0.245</td><td>1.708</td></tr><tr><td>#1457</td><td>0.286</td><td>0.560</td></tr><tr><td>#1460</td><td>1.048</td><td>1.780</td></tr><tr><td>#1466</td><td>-0.175</td><td>-0.242</td></tr><tr><td>#1468</td><td>-0.338</td><td>0.135</td></tr><tr><td>#1470</td><td>-0.880</td><td>0.141</td></tr><tr><td>#1471</td><td>-0.239</td><td>-0.233</td></tr><tr><td>#1474</td><td>-0.882</td><td>-0.442</td></tr><tr><td>#1476</td><td>-0.209</td><td>0.417</td></tr><tr><td>#1478</td><td>-0.013</td><td>-0.100</td></tr><tr><td>#1479</td><td>0.020</td><td>-0.373</td></tr><tr><td>#1482</td><td>0.745</td><td>1.780</td></tr><tr><td>#1483</td><td>0.526</td><td>0.335</td></tr><tr><td>#1485</td><td>0.702</td><td>0.914</td></tr><tr><td>#1487</td><td>-0.232</td><td>0.787</td></tr><tr><td>#1489</td><td>0.269</td><td>-1.239</td></tr><tr><td>#1491</td><td>0.411</td><td>0.339</td></tr><tr><td>#1493</td><td>0.296</td><td>-0.097</td></tr><tr><td>#1495</td><td>-0.213</td><td>0.191</td></tr><tr><td>#1498</td><td>-0.266</td><td>-0.015</td></tr><tr><td>#1500</td><td>-0.760</td><td>-0.524</td></tr><tr><td>#1501</td><td>-0.143</td><td>-0.237</td></tr><tr><td>#1504</td><td>0.374</td><td>-0.523</td></tr><tr><td>#1506</td><td>-0.514</td><td>-1.316</td></tr><tr><td>#1508</td><td>-0.507</td><td>-0.303</td></tr><tr><td>#1509</td><td>-0.570</td><td>0.047</td></tr><tr><td>#1511</td><td>-1.056</td><td>-0.672</td></tr><tr><td>#1514</td><td>-0.392</td><td>-1.975</td></tr><tr><td>#1516</td><td>0.809</td><td>1.053</td></tr><tr><td>#1517</td><td>-0.196</td><td>-0.381</td></tr><tr><td>#1520</td><td>-0.015</td><td>0.048</td></tr><tr><td>#1522</td><td>0.351</td><td>1.059</td></tr><tr><td>#1523</td><td>-0.762</td><td>-0.165</td></tr><tr><td>#1526</td><td>0.037</td><td>-0.453</td></tr><tr><td>#1527</td><td>-1.206</td><td>-0.245</td></tr><tr><td>#1529</td><td>-0.460</td><td>0.269</td></tr><tr><td>#1531</td><td>-0.681</td><td>0.339</td></tr><tr><td>#1533</td><td>-0.491</td><td>-0.883</td></tr><tr><td>#1535</td><td>0.099</td><td>0.119</td></tr><tr><td>#1537</td><td>0.568</td><td>0.913</td></tr><tr><td>#1540</td><td>0.313</td><td>0.340</td></tr><tr><td>#1541</td><td>-0.511</td><td>-2.032</td></tr><tr><td>#1544</td><td>-0.297</td><td>-0.232</td></tr><tr><td>#1546</td><td>0.458</td><td>0.697</td></tr><tr><td>#1547</td><td>-0.280</td><td>-0.097</td></tr><tr><td>#1550</td><td>0.438</td><td>0.127</td></tr><tr><td>#1552</td><td>-0.463</td><td>-1.448</td></tr><tr><td>#1553</td><td>0.300</td><td>-1.177</td></tr><tr><td>#1556</td><td>-0.002</td><td>0.559</td></tr><tr><td>#1557</td><td>0.455</td><td>0.198</td></tr><tr><td>#1559</td><td>-0.307</td><td>-0.168</td></tr><tr><td>#1562</td><td>0.022</td><td>0.702</td></tr><tr><td>#1566</td><td>-0.356</td><td>1.567</td></tr><tr><td>#1567</td><td>0.030</td><td>-0.092</td></tr><tr><td>#1570</td><td>-0.545</td><td>0.057</td></tr><tr><td>#1571</td><td>-0.985</td><td>-0.891</td></tr><tr><td>#1574</td><td>0.192</td><td>0.269</td></tr><tr><td>#1575</td><td>-0.763</td><td>-0.519</td></tr><tr><td>#1578</td><td>-0.461</td><td>-0.092</td></tr><tr><td>#1580</td><td>1.107</td><td>1.853</td></tr><tr><td>#1581</td><td>-0.341</td><td>0.270</td></tr><tr><td>#1584</td><td>-1.250</td><td>0.135</td></tr><tr><td>#1586</td><td>0.146</td><td>-0.451</td></tr><tr><td>#1587</td><td>-0.338</td><td>-0.731</td></tr><tr><td>#1590</td><td>0.309</td><td>-1.102</td></tr><tr><td>#1592</td><td>0.077</td><td>0.698</td></tr><tr><td>#1594</td><td>0.130</td><td>0.333</td></tr><tr><td>#1595</td><td>-0.388</td><td>-2.463</td></tr><tr><td>#1597</td><td>-0.665</td><td>-0.236</td></tr><tr><td>#1599</td><td>-0.136</td><td>-0.168</td></tr><tr><td>#1601</td><td>-0.386</td><td>0.484</td></tr><tr><td>#1604</td><td>-0.157</td><td>-1.104</td></tr><tr><td>#1606</td><td>0.064</td><td>-0.385</td></tr><tr><td>#1608</td><td>0.263</td><td>0.276</td></tr><tr><td>#1610</td><td>-0.129</td><td>-0.379</td></tr><tr><td>#1612</td><td>-0.388</td><td>0.141</td></tr><tr><td>#1614</td><td>-0.072</td><td>0.136</td></tr><tr><td>#1615</td><td>-0.385</td><td>-0.010</td></tr><tr><td>#1618</td><td>0.142</td><td>-0.170</td></tr><tr><td>#1619</td><td>0.651</td><td>0.672</td></tr><tr><td>#1622</td><td>-0.363</td><td>-0.662</td></tr><tr><td>#1624</td><td>0.441</td><td>-0.308</td></tr><tr><td>#1625</td><td>0.266</td><td>0.490</td></tr><tr><td>#1627</td><td>-0.377</td><td>-0.161</td></tr><tr><td>#1630</td><td>0.091</td><td>0.056</td></tr><tr><td>#1631</td><td>0.610</td><td>1.635</td></tr><tr><td>#1634</td><td>-0.625</td><td>0.046</td></tr><tr><td>#1636</td><td>-0.049</td><td>1.495</td></tr><tr><td>#1638</td><td>-0.063</td><td>-0.026</td></tr><tr><td>#1639</td><td>-0.572</td><td>0.185</td></tr><tr><td>#1642</td><td>0.205</td><td>0.483</td></tr><tr><td>#1643</td><td>0.113</td><td>0.473</td></tr><tr><td>#1645</td><td>0.454</td><td>1.353</td></tr></tbody></table>
+    </div>
+    <div class="chart-card">
+      <p class="card-title">LINEAR_WITH_INTERACTION</p>
+      <p class="empty-note">Not plotted: Needs at least two qualifying perspectives to form an interaction term; only 1 qualified (coverage &gt; 1). Not fit.</p>
+    </div>
+    <div class="chart-card demo">
+      <p class="card-title">Functions of different flexibility <span class="demo-badge">DEMONSTRATION -- NOT DATA</span></p>
+      <p class="card-subtitle">Illustrative curves only, over a generic input -- never fitted to this or any real study. A more flexible curve is not automatically a better or more valid model; see this run's own GENERAL_NONLINEAR note.</p>
+      <svg class="chart-svg" viewBox="0 0 900 320" role="img" aria-label="Demonstration: functions of different flexibility, not real data">
+        <line class="grid-line" x1="56" x2="876" y1="276.00" y2="276.00"/>
+    <text class="axis-label" x="48" y="280.00" text-anchor="end">-2.00</text>
+<line class="grid-line" x1="56" x2="876" y1="223.60" y2="223.60"/>
+    <text class="axis-label" x="48" y="227.60" text-anchor="end">-1.00</text>
+<line class="grid-line" x1="56" x2="876" y1="171.20" y2="171.20"/>
+    <text class="axis-label" x="48" y="175.20" text-anchor="end">0.00</text>
+<line class="grid-line" x1="56" x2="876" y1="118.80" y2="118.80"/>
+    <text class="axis-label" x="48" y="122.80" text-anchor="end">1.00</text>
+<line class="grid-line" x1="56" x2="876" y1="66.40" y2="66.40"/>
+    <text class="axis-label" x="48" y="70.40" text-anchor="end">2.00</text>
+<line class="grid-line" x1="56" x2="876" y1="14.00" y2="14.00"/>
+    <text class="axis-label" x="48" y="18.00" text-anchor="end">3.00</text>
+        <line class="baseline" x1="56" x2="876" y1="276.00" y2="276.00"/>
+        <polyline points="56.00,265.52 61.13,264.34 66.25,263.16 71.37,261.98 76.50,260.80 81.63,259.63 86.75,258.45 91.88,257.27 97.00,256.09 102.13,254.91 107.25,253.73 112.38,252.55 117.50,251.37 122.62,250.19 127.75,249.01 132.88,247.84 138.00,246.66 143.13,245.48 148.25,244.30 153.38,243.12 158.50,241.94 163.63,240.76 168.75,239.58 173.87,238.40 179.00,237.22 184.13,236.05 189.25,234.87 194.38,233.69 199.50,232.51 204.63,231.33 209.75,230.15 214.88,228.97 220.00,227.79 225.12,226.61 230.25,225.43 235.38,224.25 240.50,223.08 245.63,221.90 250.75,220.72 255.88,219.54 261.00,218.36 266.13,217.18 271.25,216.00 276.38,214.82 281.50,213.64 286.63,212.47 291.75,211.29 296.88,210.11 302.00,208.93 307.13,207.75 312.25,206.57 317.38,205.39 322.50,204.21 327.63,203.03 332.75,201.85 337.88,200.68 343.00,199.50 348.13,198.32 353.25,197.14 358.38,195.96 363.50,194.78 368.62,193.60 373.75,192.42 378.88,191.24 384.00,190.06 389.13,188.88 394.25,187.71 399.38,186.53 404.50,185.35 409.63,184.17 414.75,182.99 419.87,181.81 425.00,180.63 430.13,179.45 435.25,178.27 440.38,177.09 445.50,175.92 450.63,174.74 455.75,173.56 460.88,172.38 466.00,171.20 471.13,170.02 476.25,168.84 481.38,167.66 486.50,166.48 491.63,165.31 496.75,164.13 501.87,162.95 507.00,161.77 512.13,160.59 517.25,159.41 522.38,158.23 527.50,157.05 532.63,155.87 537.75,154.69 542.88,153.51 548.00,152.34 553.13,151.16 558.25,149.98 563.38,148.80 568.50,147.62 573.63,146.44 578.75,145.26 583.88,144.08 589.00,142.90 594.13,141.73 599.25,140.55 604.37,139.37 609.50,138.19 614.63,137.01 619.75,135.83 624.88,134.65 630.00,133.47 635.13,132.29 640.25,131.11 645.38,129.94 650.50,128.76 655.62,127.58 660.75,126.40 665.88,125.22 671.00,124.04 676.13,122.86 681.25,121.68 686.38,120.50 691.50,119.32 696.63,118.14 701.75,116.97 706.87,115.79 712.00,114.61 717.13,113.43 722.25,112.25 727.38,111.07 732.50,109.89 737.63,108.71 742.75,107.53 747.88,106.36 753.00,105.18 758.12,104.00 763.25,102.82 768.38,101.64 773.50,100.46 778.63,99.28 783.75,98.10 788.88,96.92 794.00,95.74 799.13,94.56 804.25,93.39 809.37,92.21 814.50,91.03 819.63,89.85 824.75,88.67 829.88,87.49 835.00,86.31 840.13,85.13 845.25,83.95 850.38,82.77 855.50,81.60 860.62,80.42 865.75,79.24 870.88,78.06 876.00,76.88" fill="none" stroke="#2a78d6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="56.00,158.10 61.13,159.27 66.25,160.41 71.37,161.54 76.50,162.64 81.63,163.72 86.75,164.78 91.88,165.81 97.00,166.82 102.13,167.82 107.25,168.78 112.38,169.73 117.50,170.66 122.62,171.56 127.75,172.44 132.88,173.30 138.00,174.13 143.13,174.95 148.25,175.74 153.38,176.51 158.50,177.26 163.63,177.98 168.75,178.69 173.87,179.37 179.00,180.03 184.13,180.67 189.25,181.28 194.38,181.88 199.50,182.45 204.63,183.00 209.75,183.52 214.88,184.03 220.00,184.51 225.12,184.97 230.25,185.41 235.38,185.82 240.50,186.22 245.63,186.59 250.75,186.94 255.88,187.27 261.00,187.57 266.13,187.86 271.25,188.12 276.38,188.36 281.50,188.58 286.63,188.77 291.75,188.95 296.88,189.10 302.00,189.23 307.13,189.33 312.25,189.42 317.38,189.48 322.50,189.52 327.63,189.54 332.75,189.54 337.88,189.51 343.00,189.46 348.13,189.39 353.25,189.30 358.38,189.19 363.50,189.05 368.62,188.89 373.75,188.71 378.88,188.51 384.00,188.28 389.13,188.04 394.25,187.77 399.38,187.48 404.50,187.16 409.63,186.83 414.75,186.47 419.87,186.09 425.00,185.69 430.13,185.26 435.25,184.82 440.38,184.35 445.50,183.86 450.63,183.35 455.75,182.81 460.88,182.26 466.00,181.68 471.13,181.08 476.25,180.46 481.38,179.81 486.50,179.15 491.63,178.46 496.75,177.75 501.87,177.01 507.00,176.26 512.13,175.48 517.25,174.68 522.38,173.86 527.50,173.01 532.63,172.15 537.75,171.26 542.88,170.35 548.00,169.42 553.13,168.46 558.25,167.49 563.38,166.49 568.50,165.47 573.63,164.43 578.75,163.36 583.88,162.27 589.00,161.17 594.13,160.03 599.25,158.88 604.37,157.71 609.50,156.51 614.63,155.29 619.75,154.05 624.88,152.78 630.00,151.50 635.13,150.19 640.25,148.86 645.38,147.51 650.50,146.13 655.62,144.74 660.75,143.32 665.88,141.88 671.00,140.42 676.13,138.93 681.25,137.42 686.38,135.89 691.50,134.34 696.63,132.77 701.75,131.17 706.87,129.56 712.00,127.92 717.13,126.26 722.25,124.57 727.38,122.87 732.50,121.14 737.63,119.39 742.75,117.62 747.88,115.82 753.00,114.01 758.12,112.17 763.25,110.31 768.38,108.42 773.50,106.52 778.63,104.59 783.75,102.64 788.88,100.67 794.00,98.68 799.13,96.66 804.25,94.63 809.37,92.57 814.50,90.48 819.63,88.38 824.75,86.25 829.88,84.11 835.00,81.94 840.13,79.74 845.25,77.53 850.38,75.29 855.50,73.04 860.62,70.75 865.75,68.45 870.88,66.13 876.00,63.78" fill="none" stroke="#eb6834" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="56.00,158.09 61.13,159.41 66.25,160.80 71.37,162.24 76.50,163.75 81.63,165.30 86.75,166.91 91.88,168.56 97.00,170.25 102.13,171.98 107.25,173.74 112.38,175.52 117.50,177.33 122.62,179.15 127.75,180.99 132.88,182.83 138.00,184.68 143.13,186.53 148.25,188.36 153.38,190.19 158.50,192.00 163.63,193.79 168.75,195.55 173.87,197.28 179.00,198.97 184.13,200.63 189.25,202.24 194.38,203.81 199.50,205.32 204.63,206.77 209.75,208.16 214.88,209.49 220.00,210.75 225.12,211.94 230.25,213.05 235.38,214.09 240.50,215.04 245.63,215.91 250.75,216.70 255.88,217.40 261.00,218.00 266.13,218.52 271.25,218.93 276.38,219.26 281.50,219.48 286.63,219.61 291.75,219.64 296.88,219.57 302.00,219.41 307.13,219.14 312.25,218.77 317.38,218.30 322.50,217.74 327.63,217.07 332.75,216.32 337.88,215.46 343.00,214.51 348.13,213.47 353.25,212.35 358.38,211.13 363.50,209.83 368.62,208.44 373.75,206.98 378.88,205.44 384.00,203.83 389.13,202.14 394.25,200.39 399.38,198.58 404.50,196.71 409.63,194.78 414.75,192.80 419.87,190.78 425.00,188.71 430.13,186.60 435.25,184.47 440.38,182.30 445.50,180.11 450.63,177.90 455.75,175.67 460.88,173.44 466.00,171.20 471.13,168.96 476.25,166.73 481.38,164.50 486.50,162.29 491.63,160.10 496.75,157.93 501.87,155.80 507.00,153.69 512.13,151.62 517.25,149.60 522.38,147.62 527.50,145.69 532.63,143.82 537.75,142.01 542.88,140.26 548.00,138.57 553.13,136.96 558.25,135.42 563.38,133.96 568.50,132.57 573.63,131.27 578.75,130.05 583.88,128.93 589.00,127.89 594.13,126.94 599.25,126.08 604.37,125.33 609.50,124.66 614.63,124.10 619.75,123.63 624.88,123.26 630.00,122.99 635.13,122.83 640.25,122.76 645.38,122.79 650.50,122.92 655.62,123.14 660.75,123.47 665.88,123.88 671.00,124.40 676.13,125.00 681.25,125.70 686.38,126.49 691.50,127.36 696.63,128.31 701.75,129.35 706.87,130.46 712.00,131.65 717.13,132.91 722.25,134.24 727.38,135.63 732.50,137.08 737.63,138.59 742.75,140.16 747.88,141.77 753.00,143.43 758.12,145.12 763.25,146.85 768.38,148.61 773.50,150.40 778.63,152.21 783.75,154.04 788.88,155.87 794.00,157.72 799.13,159.57 804.25,161.41 809.37,163.25 814.50,165.07 819.63,166.88 824.75,168.66 829.88,170.42 835.00,172.15 840.13,173.84 845.25,175.49 850.38,177.10 855.50,178.65 860.62,180.16 865.75,181.60 870.88,182.99 876.00,184.31" fill="none" stroke="#1baf7a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <text class="axis-label" x="56.00" y="296" text-anchor="middle">-3</text>
+<text class="axis-label" x="192.67" y="296" text-anchor="middle">-2</text>
+<text class="axis-label" x="329.33" y="296" text-anchor="middle">-1</text>
+<text class="axis-label" x="466.00" y="296" text-anchor="middle">0</text>
+<text class="axis-label" x="602.67" y="296" text-anchor="middle">1</text>
+<text class="axis-label" x="739.33" y="296" text-anchor="middle">2</text>
+<text class="axis-label" x="876.00" y="296" text-anchor="middle">3</text>
+        <text class="axis-label" x="466.00" y="316" text-anchor="middle">generic input (illustrative, not a real perspective score)</text>
+        <text class="axis-label" x="14" y="24" transform="rotate(-90 14 24)" text-anchor="end">generic output (illustrative)</text>
+      </svg>
+      
+    <div class="legend">
+      <div class="legend-item"><span class="legend-swatch" style="border-color:#2a78d6"></span>Low flexibility (linear)</div><div class="legend-item"><span class="legend-swatch" style="border-color:#eb6834"></span>Medium flexibility (polynomial)</div><div class="legend-item"><span class="legend-swatch" style="border-color:#1baf7a"></span>High flexibility (non-parametric-like)</div>
+    </div>
+    </div>
+</div>
+<div class="tooltip" id="tooltip"></div>
+<script>
+  const tooltip = document.getElementById('tooltip');
+  function showTip(evt, html) {
+    tooltip.innerHTML = html;
+    tooltip.style.left = evt.clientX + 'px';
+    tooltip.style.top = (evt.clientY - 10) + 'px';
+    tooltip.style.opacity = '1';
+  }
+  function hideTip() { tooltip.style.opacity = '0'; }
+  document.getElementById('toggle-view').addEventListener('click', function () {
+    const svgEls = document.querySelectorAll('.chart-svg');
+    const tableEls = document.querySelectorAll('.data-table');
+    const showingTable = tableEls.length ? !tableEls[0].classList.contains('visible') : false;
+    svgEls.forEach(function (el) { el.classList.toggle('hidden-by-table', showingTable); });
+    tableEls.forEach(function (el) { el.classList.toggle('visible', showingTable); });
+    this.textContent = showingTable ? 'Show charts' : 'Show tables';
+  });
+  
+    document.querySelectorAll('.dep-hit').forEach(function (el) {
+      el.addEventListener('mouseenter', function (e) { showTip(e, el.getAttribute('data-tip')); });
+      el.addEventListener('mousemove', function (e) { showTip(e, el.getAttribute('data-tip')); });
+      el.addEventListener('mouseleave', hideTip);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1–F7 Mathematical Framework Dashboard — Predictors of Adaptability to Military Higher Education</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 48px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .viz-root {
+    color-scheme: light;
+    --surface: #fcfcfb; --page: #f9f9f7;
+    --ink: #0b0b0b; --ink-secondary: #52514e;
+    --muted: #898781; --grid: #e1e0d9; --axis: #c3c2b7;
+    width: 100%; max-width: 1280px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface: #1a1a19; --page: #0d0d0d;
+      --ink: #ffffff; --ink-secondary: #c3c2b7;
+      --muted: #898781; --grid: #2c2c2a; --axis: #383835;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface: #1a1a19; --page: #0d0d0d;
+    --ink: #ffffff; --ink-secondary: #c3c2b7;
+    --muted: #898781; --grid: #2c2c2a; --axis: #383835;
+  }
+  body { background: var(--page); color: var(--ink); }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: var(--ink); text-align: center; }
+  h2 { font-size: 14px; font-weight: 600; margin: 28px 0 10px; color: var(--ink); width: 100%; }
+  .subtitle { font-size: 13px; color: var(--ink-secondary); margin: 0 0 10px; max-width: 920px; line-height: 1.5; text-align: center; }
+  .meta { font-size: 11.5px; color: var(--muted); margin: 0 0 18px; max-width: 920px; line-height: 1.6; text-align: center; }
+
+  .perspectives-row { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; margin-bottom: 4px; }
+  .perspective-chip {
+    background: var(--surface); border: 1px solid var(--grid); border-radius: 999px;
+    padding: 6px 14px; font-size: 12.5px; color: var(--ink-secondary); display: flex; gap: 6px; align-items: baseline;
+  }
+  .perspective-chip b { color: var(--ink); font-weight: 600; }
+  .perspective-chip.absent { opacity: 0.45; font-style: italic; }
+
+  .function-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px; width: 100%;
+  }
+  .fn-card {
+    background: var(--surface); border-radius: 12px; padding: 16px 18px; border: 1px solid var(--grid);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fn-card.unavailable { border-style: dashed; opacity: 0.8; }
+  .fn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .fn-code {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--surface);
+    background: var(--fn-color, var(--axis)); border-radius: 5px; padding: 2px 7px;
+  }
+  .fn-title { font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 0; }
+  .fn-formula {
+    font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 13.5px; color: var(--ink);
+    background: var(--page); border-radius: 6px; padding: 8px 10px; line-height: 1.5;
+  }
+  .fn-desc { font-size: 12px; color: var(--ink-secondary); line-height: 1.5; margin: 0; }
+  .fn-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+  .fn-stat {
+    font-size: 11.5px; color: var(--ink-secondary); background: var(--page); border: 1px solid var(--grid);
+    border-radius: 6px; padding: 4px 8px;
+  }
+  .fn-stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .fn-note { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 2px 0 0; }
+  .fn-unavailable-note { font-size: 12px; color: var(--muted); font-style: italic; }
+
+  .pipeline-strip { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: 0; }
+  .pipeline-step { display: flex; align-items: center; gap: 10px; }
+  .pipeline-dot {
+    width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff; flex: none;
+  }
+  .pipeline-dot.done { background: #1baf7a; }
+  .pipeline-dot.pending { background: var(--muted); }
+  .pipeline-label { font-size: 12px; color: var(--ink-secondary); white-space: nowrap; }
+  .pipeline-label b { color: var(--ink); }
+  .pipeline-arrow { color: var(--muted); margin: 0 10px; font-size: 14px; }
+
+  .footer-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; width: 100%; }
+  @media (max-width: 760px) { .footer-grid { grid-template-columns: 1fr; } }
+  .footer-card { background: var(--surface); border: 1px solid var(--grid); border-radius: 12px; padding: 16px 18px; }
+  .footer-card .card-title { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--ink); }
+  .equation-line { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 13px; color: var(--ink); margin: 0 0 6px; }
+  .legend-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .legend-table td { padding: 3px 6px; color: var(--ink-secondary); vertical-align: top; }
+  .legend-table td:first-child { font-family: "Cambria Math", Cambria, "Times New Roman", serif; color: var(--ink); white-space: nowrap; }
+  .scope-note { font-size: 11.5px; color: var(--muted); line-height: 1.6; margin: 10px 2px 0; max-width: 1280px; }
+  
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>F1–F7 Mathematical Framework Dashboard — Predictors of Adaptability to Military Higher Education</h1>
+  <p class="subtitle">One consolidated panel over this folder’s own F1–F7 layers: normalization, latent representations, distance/similarity, the Curvature Depth Index, geometric curvature (why it is not the CDI), temporal dynamics and relationships between perspectives.</p>
+  <p class="meta">Study: Predictors of Adaptability to Military Higher Education (slug &quot;1&quot;, ID_STUDY=1)<br>Every index shown is a statistical/visual construct -- never a cause, never a physical curvature, never a metaphysical measurement.</p>
+  
+    <h2>Perspectives (real data sources for this study)</h2>
+    <div class="perspectives-row"><span class="perspective-chip absent"><b>BEHAVIOR</b> Behavior — no real data this study</span><span class="perspective-chip absent"><b>CONSCIOUSNESS</b> Operationalized consciousness — no real data this study</span><span class="perspective-chip absent"><b>ENERGY</b> Energy — no real data this study</span><span class="perspective-chip absent"><b>ENVIRONMENT</b> Environment — no real data this study</span><span class="perspective-chip absent"><b>METAPHYSICS</b> Metaphysics — no real data this study</span><span class="perspective-chip absent"><b>NEURO</b> Neurophysiology — no real data this study</span><span class="perspective-chip"><b>PHI</b> Physiology — 7 feature(s)</span><span class="perspective-chip"><b>PSI</b> Psychometrics — 22 feature(s)</span></div>
+    <h2>Mathematical functions of the framework (F1–F7)</h2>
+    <div class="function-grid">
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#2a78d6">F1</span></div>
+      <p class="fn-title">Normalization &amp; comparability</p>
+      <div class="fn-formula">z<sub>ij</sub>(t) = (x<sub>ij</sub>(t) &minus; &mu;<sub>j</sub>) / &sigma;<sub>j</sub></div>
+      <p class="fn-desc">Harmonizes every raw characteristic onto a common scale so distances and indices below are comparable across features.</p>
+      <div class="fn-stats"><span class="fn-stat">method: <b>ZSCORE</b></span><span class="fn-stat">features: <b>29</b></span><span class="fn-stat">persons: <b>423</b></span><span class="fn-stat">grain: <b>CUSTOM_WINDOW</b></span></div>
+      <p class="fn-note">Sources: GDX_PSY,GDX_CC,DW</p>
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#eb6834">F2</span></div>
+      <p class="fn-title">Latent representations</p>
+      <div class="fn-formula">h(t) = f<sub>&theta;</sub>(z(t))</div>
+      <p class="fn-desc">Maps the normalized feature vector into a smaller learned space (PCA, an autoencoder, or UMAP) -- an optional alternative view, not evidence of a hidden dimension.</p>
+      <div class="fn-stats"><span class="fn-stat">method: <b>UMAP</b></span><span class="fn-stat">dims: <b>22→2</b></span><span class="fn-stat">persons: <b>422</b></span><span class="fn-stat">recon. loss: <b>—</b></span></div>
+      
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#1baf7a">F3</span></div>
+      <p class="fn-title">Distance &amp; similarity between profiles</p>
+      <div class="fn-formula">d<sub>M</sub>(h<sub>i</sub>,h<sub>j</sub>) = &radic;[(h<sub>i</sub>&minus;h<sub>j</sub>)<sup>T</sup> &Sigma;<sup>&minus;1</sup> (h<sub>i</sub>&minus;h<sub>j</sub>)]</div>
+      <p class="fn-desc">Pairwise distance between every two persons’ own profile vectors -- Euclidean, RMS, or covariance-aware Mahalanobis.</p>
+      <div class="fn-stats"><span class="fn-stat">metric: <b>MAHALANOBIS</b></span><span class="fn-stat">space: <b>FEATURE_SPACE</b></span><span class="fn-stat">pairs: <b>88831</b></span><span class="fn-stat">mean dist.: <b>6.507</b></span></div>
+      <p class="fn-note">Range across 88831 real pairs: 0.741 – 13.272.</p>
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#eda100">F4</span></div>
+      <p class="fn-title">Curvature Depth Index (CDI)</p>
+      <div class="fn-formula">CDI<sub>i</sub>(t) = &radic;[(1/n) &sum;<sub>j</sub> (z<sub>ij</sub>(t) &minus; z<sub>j</sub><sup>ref</sup>)<sup>2</sup>]</div>
+      <p class="fn-desc">RMS displacement of a person’s real profile from an explicit, frozen reference (personal baseline, cohort, population, or instrument norm) -- a deviation index, not a physical curvature.</p>
+      <div class="fn-stats"><span class="fn-stat">weighting: <b>UNWEIGHTED</b></span><span class="fn-stat">features: <b>22</b></span><span class="fn-stat">persons: <b>422</b></span><span class="fn-stat">mean CDI: <b>1.2423</b></span></div>
+      <p class="fn-note">Range across 422 real complete-case persons: 0.0000 – 3.0043.</p>
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#e87ba4">F5</span></div>
+      <p class="fn-title">Geometric curvature -- why it is NOT the CDI</p>
+      <div class="fn-formula">R(h) = g<sup>ab</sup>R<sub>ab</sub>(h) &mdash; <i>never computed</i></div>
+      <p class="fn-desc">No manifold, metric or connection is defined anywhere in this pipeline, so a true Riemannian scalar curvature is permanently out of scope. What this layer DOES compute: a real linear visual-depth rescaling of an already-real CDI.</p>
+      <div class="fn-stats"><span class="fn-stat">source: <b>CDIX</b></span><span class="fn-stat">visual gain a: <b>1.00</b></span><span class="fn-stat">persons: <b>422</b></span></div>
+      <p class="fn-note">R(h) = g^(ab)(h) * R_(ab)(h) is established mathematics, but computing it for this project's own feature/latent space would require choosing coordinates, estimating a local structure AND metric, defining the regularity of a differentiable manifold, and validating the statistical stability of all of that -- none of which this pipeline (F1-F4, F4_REFERENCE_PROFILES) defines or fits anywhere. Training an autoencoder does not automatically hand back an interpretable scalar curvature. This run therefore computes only the visual-depth rescaling (profundidade_visual = gain * CDI), never a true Riemannian scalar curvature; VISUAL_GAIN is a graphic gain, not a physical constant, and this value carries no claim about curved space, consciousness, or spiritual energy.</p>
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#008300">F6</span></div>
+      <p class="fn-title">Temporal dynamics &amp; person evolution</p>
+      <div class="fn-formula">y<sub>i</sub>(t) = h<sub>i</sub>(t);&nbsp; v<sub>i</sub>(t) = |&Delta;CDI| / &Delta;t</div>
+      <p class="fn-desc">A real subject’s own CDIx evaluated once per real session, turning a sequence of points into a trajectory with a discrete velocity between consecutive sessions.</p>
+      <div class="fn-stats"><span class="fn-stat">subject: <b>#784</b></span><span class="fn-stat">sessions: <b>5</b></span><span class="fn-stat">features: <b>7</b></span><span class="fn-stat">mean velocity: <b>0.00099</b></span></div>
+      <p class="fn-note">Observing CDIx(t) rise or fall across real sessions shows a temporal association, never an isolated cause. Sleep, expectation, maturation, test-repetition effects and environmental context can all explain a real change; attributing it to Virtology or any other intervention requires an appropriate design, a comparison condition and an assessment of bias this run does not, and cannot, supply on its own. A negative DELTA_CDI means movement toward the chosen reference between two real sessions -- it is never, by itself, evidence of improvement.</p>
+    </div>
+      
+    <div class="fn-card">
+      <div class="fn-head"><span class="fn-code" style="--fn-color:#4a3aa7">F7</span></div>
+      <p class="fn-title">Relationships between perspectives</p>
+      <div class="fn-formula">y = b<sub>0</sub> + b<sub>1</sub>&Psi; + b<sub>2</sub>&Phi; + &hellip; + e</div>
+      <p class="fn-desc">Real fitted regression between perspective composite scores and a real outcome -- a statistical association only, never a cause. GENERAL_NONLINEAR is a permanent, schema-enforced non-computation.</p>
+      <div class="fn-stats"><span class="fn-stat">outcome: <b>mean z(PSY.VAR.7, PSY.VAR.8, PSY.VAR.9, PSY.VAR.10)</b></span><span class="fn-stat">predictors: <b>1</b></span><span class="fn-stat">persons: <b>422</b></span><span class="fn-stat">R²: <b>0.2363</b></span></div>
+      <p class="fn-note">LINEAR_WITH_INTERACTION was not fit for this study (fewer than two qualifying perspectives).</p>
+    </div>
+    </div>
+    <h2>Pipeline status for this study (real)</h2>
+    <div class="pipeline-strip"><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F1</b> Normalization</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F2</b> Latent reps.</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F3</b> Distance</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F4</b> CDI</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F5</b> Curvature</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F6</b> Temporal</span></div><span class="pipeline-arrow">→</span><div class="pipeline-step"><span class="pipeline-dot done">✓</span><span class="pipeline-label"><b>F7</b> Relationships</span></div></div>
+    <div class="footer-grid" style="margin-top:22px">
+      <div class="footer-card">
+        <p class="card-title">Consolidated pipeline equation</p>
+        <p class="equation-line">z(t) = P[x(t)]</p>
+        <p class="equation-line">h(t) = f<sub>&theta;</sub>[z(t)]</p>
+        <p class="equation-line">G(t) = A[h(t), G]</p>
+        <p class="equation-line">I(t) = J<sub>&eta;</sub>[G(t), K]</p>
+      </div>
+      <div class="footer-card">
+        <p class="card-title">Notation</p>
+        <table class="legend-table">
+          <tr><td>x(t)</td><td>raw per-person feature vector</td></tr>
+          <tr><td>z(t)</td><td>F1-normalized feature vector</td></tr>
+          <tr><td>h(t)</td><td>F2 latent representation</td></tr>
+          <tr><td>CDI<sub>i</sub>(t)</td><td>F4 Curvature Depth Index</td></tr>
+          <tr><td>G(t)</td><td>F7 relational/graph integration</td></tr>
+          <tr><td>n</td><td>number of features</td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="scope-note">Every number on every card above is read back from that layer’s own already-written GDX_HNF_* tables (F1–F7 of this folder) -- this panel never recomputes a normalization, a latent fit, a distance, a CDI, a visual-depth transform, a trajectory step or a regression coefficient. A card marked "not available" names the upstream skill to run first. Every index shown is a statistical/visual construct: never a cause, never a physical curvature, never a metaphysical measurement. Virtology (F8 in the wider framework) is intentionally out of scope for this panel.</p>
+</div>
+</body>
+</html>

@@ -32,7 +32,7 @@ function requireEnv(name) {
 }
 
 function connectionOptions(prefix) {
-  return {
+  const options = {
     host: requireEnv(`${prefix}_HOST`),
     port: Number(requireEnv(`${prefix}_PORT`)),
     database: requireEnv(`${prefix}_DATABASE`),
@@ -43,6 +43,16 @@ function connectionOptions(prefix) {
     pageSize: 4096,
     blobAsText: true,
   };
+  if (prefix === 'GDX_WEB_FB') {
+    // firebird.godatax.com (firebird45-farm1.kinghost.net) only offers Legacy_Auth for this
+    // account -- without pinning this, node-firebird's default SRP/SRP256 auto-negotiation
+    // fails against it. Same fix already applied in
+    // _shared/account_gate/check_account_registration.js and in every
+    // 16.hypotheses.non.fingo Firebird-connecting script. GDX_LOCAL_FB_* is deliberately left
+    // alone -- this account's auth requirement is specific to the web target.
+    options.pluginName = Firebird.AUTH_PLUGIN_LEGACY;
+  }
+  return options;
 }
 
 function attach(options) {

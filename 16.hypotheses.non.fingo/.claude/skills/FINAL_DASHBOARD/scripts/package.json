@@ -1,0 +1,14 @@
+{
+  "name": "final-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders one consolidated F1-F7 mathematical-framework panel for a study -- one stat card per layer (normalization, latent representations, distance/similarity, Curvature Depth Index, geometric curvature, temporal dynamics, relationships between perspectives), a real perspectives strip, a real pipeline-status strip, and a footer with the consolidated pipeline equation. Every number is read back from each layer's own already-written tables -- never recomputed here.",
+  "main": "generate_final_dashboard.js",
+  "scripts": {
+    "generate": "node generate_final_dashboard.js",
+    "sample": "node generate_final_dashboard.js --sample"
+  },
+  "dependencies": {
+    "node-firebird": "^2.21.0"
+  }
+}

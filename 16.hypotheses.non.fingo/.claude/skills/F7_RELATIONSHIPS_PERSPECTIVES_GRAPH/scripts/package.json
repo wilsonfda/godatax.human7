@@ -1,0 +1,14 @@
+{
+  "name": "f7-relationships-perspectives-graph",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders this folder's own 'linear model versus nonlinear alternative' figure for one study, as a standalone HTML page: a real card for F7_RELATIONSHIPS_PERSPECTIVES's own fitted ADDITIVE_LINEAR relationship (and LINEAR_WITH_INTERACTION, when fit), plus a deliberately illustrative 'functions of different flexibility' demonstration card -- never claimed to be fitted to any real data, matching this layer's own figure caption. Reads the already-written GDX_HNF_RELMODEL_RUN/TERM/VALUE rows -- never re-fits a coefficient.",
+  "main": "generate_relationships_perspectives_graph.js",
+  "scripts": {
+    "generate": "node generate_relationships_perspectives_graph.js",
+    "sample": "node generate_relationships_perspectives_graph.js --sample"
+  },
+  "dependencies": {
+    "node-firebird": "^2.21.0"
+  }
+}

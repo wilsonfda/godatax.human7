@@ -1,0 +1,14 @@
+{
+  "name": "f7-relationships-perspectives",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fits two real regression formulations (ADDITIVE_LINEAR, LINEAR_WITH_INTERACTION) combining real per-person perspective composite scores (the mean of a perspective's own real z-scores) into one real outcome, and permanently records that a third formulation (GENERAL_NONLINEAR, y(t)=f_theta[...]) is never fit -- the function family itself is undefined. Every run's RELATION_KIND is schema-CHECKed to always be STATISTICAL_ASSOCIATION -- never causal, never philosophical. A perspective is excluded from the fit, and the exclusion recorded, when fewer real persons than --min-persons have it.",
+  "main": "generate_relationships_perspectives.js",
+  "scripts": {
+    "generate": "node generate_relationships_perspectives.js",
+    "sample": "node generate_relationships_perspectives.js --sample"
+  },
+  "dependencies": {
+    "node-firebird": "^2.21.0"
+  }
+}
