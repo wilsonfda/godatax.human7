@@ -81,6 +81,13 @@ sensible default only for the fields marked *(optional)*; everything else is req
    - How will/was it be run -- design, sample, procedure? *(METHOD, optional)*
    - Start/end date if known *(START_DATE/END_DATE, optional, `YYYY-MM-DD`)*
    - Status: planned / already running / already completed *(STATUS, default `PLANNED`)*
+   - `ID_USER_STUDENT` -- **never ask the user this.** `check_catalog.js` already ran the
+     account-registration gate in Step 0 and printed `current_user_id` (the logged-in account's
+     `GDX_EAD_USERS.ID_USER`, resolved by `_shared/account_gate` against `firebird.godatax.com`).
+     Copy that value straight into `study.id_user_student` in the intake file. If Step 0 was run
+     offline (no catalog check) and you have no `current_user_id`, leave `id_user_student` out of
+     the intake (`null`) -- `GDX_SKILL_RECORD_NEW_STUDY` re-runs the same gate at generation time
+     and fills it in from there if the intake didn't already set it.
 
 2. **For each instrument/questionnaire being added** (`GDX_PSY_INSTRUMENT`)
    - Name, and check it against `check_catalog.js`'s instrument list -- if a very similar name

@@ -163,11 +163,14 @@ async function main() {
   console.log(`Connecting to ${fbOptions.host}:${fbOptions.port}${fbOptions.database} as ${fbOptions.user} ...`);
   const db = await connect(fbOptions);
   try {
-    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY FROM GDX_PSY_STUDY WHERE TITLE = ?', [map.studyTitle]);
+    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE TITLE = ?', [map.studyTitle]);
     if (studyRows.length === 0) {
       throw new Error(`Study "${map.studyTitle}" (from google_form_map.json) not found in GDX_PSY_STUDY -- was it removed after the Form was created?`);
     }
     const studyId = studyRows[0].ID_STUDY;
+    // GDX_PSY_STUDY_PARTICIPANT's FK to GDX_PSY_STUDY is composite
+    // (ID_STUDY, ID_USER_STUDENT) -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const studyUserId = studyRows[0].ID_USER_STUDENT;
     if (map.studyId && studyId !== map.studyId) {
       console.log(`NOTE: GDX_PSY_STUDY.ID_STUDY is now ${studyId}; google_form_map.json was written when it was ${map.studyId}. Continuing with the current id.`);
     }
@@ -316,9 +319,9 @@ async function main() {
           const anonymousCode = isNewPerson ? String(personId) : externalId;
           if (!args.dryRun) {
             await query(db,
-              `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_PERSON, ANONYMOUS_CODE, ENTRY_DATE, CONSENT)
-               VALUES (?, ?, ?, ?, ?)`,
-              [studyId, personId, anonymousCode, respTimestamp, consent]);
+              `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_USER_STUDENT, ID_PERSON, ANONYMOUS_CODE, ENTRY_DATE, CONSENT)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+              [studyId, studyUserId, personId, anonymousCode, respTimestamp, consent]);
           }
         }
       } else {

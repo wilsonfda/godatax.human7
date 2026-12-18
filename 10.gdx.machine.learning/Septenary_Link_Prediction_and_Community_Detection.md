@@ -17,6 +17,14 @@
 > (mainly: a real Aura Graph Analytics platform bug in the link-prediction pipeline's predict
 > step, worked around with an in-process classifier — Model 1's design below is otherwise
 > unchanged) and the real numbers a first run produced.
+>
+> **2026-12-17 update: both skills also persist their results to local Firebird now.** Every
+> real (non-`--dry-run`) run of either skill, in addition to writing its timestamped `.md`
+> report, inserts the same numbers as rows into `GDX_ML_LINK_PRED_RUN`/`TARGET`/`SUGGESTION`
+> (Model 1) or `GDX_ML_COMMUNITY_RUN`/`COMMUNITY`/`MEMBER` (Model 2) on the local
+> `GODATAX7HPH.GDB` -- see `artifacts/ml_results_model_firebird25.sql` in this folder. This is
+> a local-only write (`GDX_SKILL_UPDATE_WEB` carries it to the shared web database separately);
+> the graph read above is unchanged.
 
 ## Why the graph, and not the relational tables, is the right substrate
 

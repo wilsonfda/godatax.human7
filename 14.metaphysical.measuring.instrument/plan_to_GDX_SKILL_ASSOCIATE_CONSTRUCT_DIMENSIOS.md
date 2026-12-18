@@ -289,6 +289,83 @@ node associate_variable.js --confirm <id_mapping> --target <septenary|way|chakra
 - Never changes `NUMBER_CONFIRMATIONS` from `--update` — only a new insert
   (sets it to `1`) or `--confirm` (`+= 1`) touches that column.
 
+## Liberal Art source extension (2026-12-01)
+
+A later schema change let a row in any of this skill's three target tables
+be scoped to one of the **7 Trivium/Quadrivium liberal arts** (Grammar,
+Logic, Rhetoric, Arithmetic, Geometry, Music, Astronomy) directly, instead of
+always going through a `GDX_PSY_VARIABLE`. Before this, the 7 OT-7 variables
+that operationalize these arts could only be linked in bulk — one mapping row
+covering the whole OT-7 construct, the same septenary level/way for all 7
+arts at once (see `OT7_Instrumento_Metafisico.md` §4) — because nothing in
+the schema let a row say "this is specifically the Grammar lens" without
+going through a specific `GDX_PSY_VARIABLE` row tied to one instrument.
+
+### Schema change
+
+`14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql` added:
+
+- **`GDX_LIBERAL_ART_MAP`** — a new table, NOT a plain 7-row catalog: shaped
+  like this folder's other association ("_MAP") tables, carrying its own
+  `ID_INSTRUMENT`/`INSTRUMENT_LABEL`/`ID_VARIABLE`/`VARIABLE_LABEL`/
+  `RECORDED_BEHAVIOR`/`CORRESPONDENCE_JUSTIFICATION`/`CONFIDENCE_LEVEL`/
+  `NUMBER_CONFIRMATIONS`/`CONFIRMATION_BY`/`NAME_INSTITUTION`, plus the art's
+  own identity (`GROUP_NAME` TRIVIUM/QUADRIVIUM, `ORDER_NUM` 1-7, `NAME`).
+  Seeded with the 7 base taxonomy rows (instrument/variable/behavior/
+  justification all `NULL` — pure classical taxonomy, not yet a concrete
+  correspondence). Its own `ID_MAPPING` is what the other tables below
+  reference.
+- A new, nullable **`ID_LIBERAL_ART`** FK on `GDX_PSY_SEPT_LEVEL_PSY_MAP`,
+  `GDX_PSY_CHAKRA_VAR_MAP`, `GDX_TA_WAY_SEPT_MAP` (this skill's three target
+  tables) referencing `GDX_LIBERAL_ART_MAP.ID_MAPPING` — and, outside this
+  skill's own scope, on `GDX_VT_VARIABLE_VIRTUE_MAP` too (12.gdx.virtology's
+  sibling skill, `GDX_SKILL_ASSOCIATES_VIRTUE_TO_CONSTRUCTOR`, got the same
+  `--liberal-art` extension at the same time). Existing rows were left
+  untouched — `ID_LIBERAL_ART` stays `NULL` on all of them, same "additive,
+  never touch what's there" posture as every prior extension in this file.
+
+### Skill changes to `associate_variable.js`
+
+- **`--liberal-art <1-7>`** (`GDX_LIBERAL_ART_MAP.ORDER_NUM`) — a new,
+  alternative source to `--variable`/`--variable-id`, mutually exclusive with
+  both (passing `--liberal-art` together with either is a startup error: "a
+  row is scoped by exactly one source"). Resolves the art's own `ID_MAPPING`
+  live and writes it into the target row's new `ID_LIBERAL_ART` column.
+  `ID_VARIABLE`/`ID_INSTRUMENT` stay `NULL` on that row — the art's own
+  variable/instrument link, if any, already lives on its `GDX_LIBERAL_ART_MAP`
+  row, never duplicated onto the target row too.
+- `VARIABLE_LABEL`/`INSTRUMENT_LABEL` (`NOT NULL` on `GDX_PSY_SEPT_LEVEL_PSY_MAP`/
+  `GDX_PSY_CHAKRA_VAR_MAP`) default to `"<art name> (Liberal Art)"` /
+  `"Liberal Arts (Trivium/Quadrivium)"` in liberal-art mode, both still
+  overridable via the existing `--variable-label`/`--instrument-label` flags.
+- The duplicate check (previously always `WHERE ID_VARIABLE = ?`) is now
+  parametrized by whichever column identifies the source (`ID_VARIABLE` or
+  `ID_LIBERAL_ART`), so a liberal art that already has a row in a target table
+  is caught the same way a variable's duplicate always was.
+- `--target way`'s septenary-level auto-resolution (never asked, read from the
+  Way's own conceptual row) is unchanged — it depends only on `--way`, not on
+  which source flag was used.
+
+Updated command shape (alongside the existing `--variable-id` ones):
+
+```
+node associate_variable.js --liberal-art <1-7> --target chakra --chakra <1-7> \
+  --behavior "..." --justification "..." \
+  --confirmed-by "<name>" --institution "<name>" --dry-run
+```
+
+### Safety rules added by this extension
+
+- Never allows `--liberal-art` together with `--variable`/`--variable-id` —
+  exactly one source, or the script refuses to proceed.
+- Never runs the `gdx_liberal_art.sql` DDL itself — `GDX_LIBERAL_ART_MAP` and
+  the four `ID_LIBERAL_ART` columns must already exist before `--liberal-art`
+  can be used; same "never runs DDL" posture as the chakra prerequisite.
+- Never fabricates which liberal art a row belongs to, or any of its
+  behavior/justification/confidence — exactly the same never-invent rule that
+  already governed the variable path, just resolved against a different
+  catalog.
+
 ## Open points to confirm before implementation (resolved)
 
 These were open questions at planning time; this section now records how

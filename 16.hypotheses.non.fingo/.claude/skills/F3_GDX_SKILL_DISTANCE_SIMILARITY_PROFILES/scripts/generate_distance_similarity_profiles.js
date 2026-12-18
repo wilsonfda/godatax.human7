@@ -573,6 +573,9 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    // GDX_HNF_DISTANCE_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
 
     // --- Resolve the input run and the (person, dimension) complete-case matrix, once -- shared
     // across however many metrics this invocation computes. ---
@@ -697,11 +700,11 @@ async function main() {
       const runLabel = `${args.study}_${args.space}_${metric}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
       const runRow = returningRow(await query(db, `
         INSERT INTO GDX_HNF_DISTANCE_RUN
-          (ID_STUDY, SPACE_KIND, ID_INPUT_FEATURE_RUN, ID_INPUT_LATENT_RUN, METRIC, RUN_LABEL, DIMENSION_COUNT,
+          (ID_STUDY, ID_USER_STUDENT, SPACE_KIND, ID_INPUT_FEATURE_RUN, ID_INPUT_LATENT_RUN, METRIC, RUN_LABEL, DIMENSION_COUNT,
            PERSON_COUNT, PAIR_COUNT, COVARIANCE_SOURCE, COVARIANCE_REGULARIZATION, REGULARIZATION_LAMBDA,
            CONDITION_NUMBER_BEFORE_REG, CONDITION_NUMBER_AFTER_REG, GENERATED_BY, NOTES)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_DISTANCE_RUN`,
-        [studyId, spaceKind, inputFeatureRunId, inputLatentRunId, metric, runLabel, dimensionRows.length,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_DISTANCE_RUN`,
+        [studyId, idUserStudent, spaceKind, inputFeatureRunId, inputLatentRunId, metric, runLabel, dimensionRows.length,
           personIds.length, pairCount,
           metric === 'MAHALANOBIS' ? 'RUN_COMPLETE_CASE_SAMPLE' : null,
           metric === 'MAHALANOBIS' ? covPayload.regularization : null,

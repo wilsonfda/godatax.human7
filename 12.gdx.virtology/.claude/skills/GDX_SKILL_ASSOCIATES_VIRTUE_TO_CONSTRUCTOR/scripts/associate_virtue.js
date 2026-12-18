@@ -34,6 +34,14 @@
  *   --variable <text>          Searches GDX_PSY_VARIABLE.NAME (CONTAINING, case-insensitive).
  *                               Must resolve to exactly one row, or pass --variable-id instead.
  *   --variable-id <id>         Exact GDX_PSY_VARIABLE.ID_VARIABLE, skips the search.
+ *   --liberal-art <1-7>        GDX_LIBERAL_ART_MAP.ORDER_NUM -- links this row to one of the 7
+ *                               Trivium/Quadrivium arts (14.metaphysical.measuring.instrument/
+ *                               artifacts/gdx_liberal_art.sql) instead of to a GDX_PSY_VARIABLE.
+ *                               Mutually exclusive with --variable/--variable-id. ID_VARIABLE
+ *                               stays NULL on the written row. SAV_COLUMN (NOT NULL/UNIQUE on
+ *                               this table) defaults to a synthetic LIBERAL_ART_<n>_<NAME>
+ *                               placeholder unless --sav-column overrides it -- there is no
+ *                               DW_DIM_VARIABLE row to resolve it from for an abstract art.
  *   --virtue <1-33>            Required for a new row. GDX_VT_VIRTUE.ORDER_NUM.
  *   --behavior <text>          RECORDED_BEHAVIOR. Required for a new row.
  *   --justification-deficit <text>   JUSTIFICATION_DEFICIT (low score -> antidote framing,
@@ -93,6 +101,7 @@ function parseArgs(argv) {
   const args = {
     variable: null,
     variableId: null,
+    liberalArt: null,
     virtue: null,
     behavior: null,
     justificationDeficit: null,
@@ -116,6 +125,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--variable') args.variable = argv[++i];
     else if (a === '--variable-id') args.variableId = parseInt(argv[++i], 10);
+    else if (a === '--liberal-art') args.liberalArt = parseInt(argv[++i], 10);
     else if (a === '--virtue') args.virtue = parseInt(argv[++i], 10);
     else if (a === '--behavior') args.behavior = argv[++i];
     else if (a === '--justification-deficit') args.justificationDeficit = argv[++i];
@@ -150,8 +160,14 @@ function parseArgs(argv) {
         'existing association -- this skill never invents who is confirming it.');
     }
   } else if (args.update === null) {
-    if (!args.variable && !args.variableId) {
-      throw new Error('--variable "<text>" or --variable-id <id> is required to insert a new association.');
+    const sourceCount = [args.variable || args.variableId, args.liberalArt !== null].filter(Boolean).length;
+    if (sourceCount === 0) {
+      throw new Error('--variable "<text>", --variable-id <id>, or --liberal-art <1-7> is required ' +
+        'to insert a new association.');
+    }
+    if (sourceCount > 1) {
+      throw new Error('--liberal-art is mutually exclusive with --variable/--variable-id -- ' +
+        'a row is scoped by exactly one source.');
     }
     if (!args.virtue) {
       throw new Error(`--virtue <${VIRTUE_RANGE[0]}-${VIRTUE_RANGE[1]}> is required to insert a new association.`);
@@ -250,6 +266,19 @@ async function resolveVariable(db, args) {
   return rows[0];
 }
 
+/** Resolves one row of GDX_LIBERAL_ART_MAP by its ORDER_NUM (1-7) --
+ * 14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql. Used as
+ * an alternative source to a GDX_PSY_VARIABLE when --liberal-art is passed. */
+async function resolveLiberalArt(db, orderNum) {
+  const rows = await query(db,
+    'SELECT ID_MAPPING, GROUP_NAME, NAME FROM GDX_LIBERAL_ART_MAP WHERE ORDER_NUM = ?', [orderNum]);
+  if (rows.length === 0) {
+    throw new Error(`No GDX_LIBERAL_ART_MAP row with ORDER_NUM = ${orderNum} (expected 1-7). ` +
+      `Check that gdx_liberal_art.sql has been applied.`);
+  }
+  return rows[0];
+}
+
 async function resolveVirtue(db, orderNum) {
   const rows = await query(db, `SELECT ID_VIRTUE AS ID, NAME_PT AS NAME_PT, NAME_EN AS NAME_EN FROM GDX_VT_VIRTUE WHERE ORDER_NUM = ?`, [orderNum]);
   if (rows.length === 0) {
@@ -258,14 +287,15 @@ async function resolveVirtue(db, orderNum) {
   return rows[0];
 }
 
-/** Checks for an existing row for this variable, by SAV_COLUMN (the
- * table's UNIQUE constraint) and/or by ID_VARIABLE, since a variable
- * without a resolvable SAV_COLUMN could otherwise slip past a SAV_COLUMN-
- * only check. */
-async function findExisting(db, savColumn, variableId) {
+/** Checks for an existing row for this source, by SAV_COLUMN (the table's
+ * UNIQUE constraint) and/or by whichever column identifies the source
+ * (ID_VARIABLE, or ID_LIBERAL_ART for --liberal-art), since a row without a
+ * resolvable SAV_COLUMN match could otherwise slip past a SAV_COLUMN-only
+ * check. */
+async function findExisting(db, savColumn, sourceColumn, sourceValue) {
   const rows = await query(db,
-    `SELECT * FROM GDX_VT_VARIABLE_VIRTUE_MAP WHERE SAV_COLUMN = ? OR (ID_VARIABLE IS NOT NULL AND ID_VARIABLE = ?)`,
-    [savColumn, variableId]);
+    `SELECT * FROM GDX_VT_VARIABLE_VIRTUE_MAP WHERE SAV_COLUMN = ? OR (${sourceColumn} IS NOT NULL AND ${sourceColumn} = ?)`,
+    [savColumn, sourceValue]);
   return rows;
 }
 
@@ -323,45 +353,65 @@ async function doConfirm(db, args) {
 }
 
 async function doInsert(db, args) {
-  const variableRow = await resolveVariable(db, args);
   const virtueRow = await resolveVirtue(db, args.virtue);
   // Only doInsert applies the schema's own SPECULATIVE default -- doUpdate must tell "not
   // mentioned" apart from "explicitly SPECULATIVE", so args.confidence itself stays null there.
   const confidence = args.confidence || 'SPECULATIVE';
 
-  const savColumn = args.savColumn || variableRow.SAV_COLUMN;
-  if (!savColumn) {
-    throw new Error(
-      `Variable "${variableRow.NAME}" (ID_VARIABLE=${variableRow.ID_VARIABLE}) has no SAV_COLUMN in ` +
-      `DW_DIM_VARIABLE. GDX_VT_VARIABLE_VIRTUE_MAP.SAV_COLUMN is NOT NULL -- pass --sav-column <text> ` +
-      `explicitly (e.g. for a metaphysical variable never loaded into the DW yet).`
-    );
-  }
-  const variableLabel = args.variableLabel || variableRow.NAME;
+  let sourceColumns, sourceValues, sourceDescription, sourceColumnForLookup, sourceValueForLookup, savColumn, savColumnNote;
 
-  const existing = await findExisting(db, savColumn, variableRow.ID_VARIABLE);
+  if (args.liberalArt !== null) {
+    const artRow = await resolveLiberalArt(db, args.liberalArt);
+    savColumn = args.savColumn || `LIBERAL_ART_${args.liberalArt}_${artRow.NAME.toUpperCase()}`;
+    savColumnNote = args.savColumn ? ' (explicit override)' : ' (synthetic -- no DW_DIM_VARIABLE row for an abstract art)';
+    const variableLabel = args.variableLabel || `${artRow.NAME} (Liberal Art)`;
+    sourceColumns = ['ID_LIBERAL_ART', 'VARIABLE_LABEL'];
+    sourceValues = [escNum(artRow.ID_MAPPING), esc(variableLabel)];
+    sourceDescription = `Liberal Art: ID_LIBERAL_ART=${artRow.ID_MAPPING}  "${artRow.NAME}" (${artRow.GROUP_NAME})`;
+    sourceColumnForLookup = 'ID_LIBERAL_ART';
+    sourceValueForLookup = artRow.ID_MAPPING;
+  } else {
+    const variableRow = await resolveVariable(db, args);
+    savColumn = args.savColumn || variableRow.SAV_COLUMN;
+    if (!savColumn) {
+      throw new Error(
+        `Variable "${variableRow.NAME}" (ID_VARIABLE=${variableRow.ID_VARIABLE}) has no SAV_COLUMN in ` +
+        `DW_DIM_VARIABLE. GDX_VT_VARIABLE_VIRTUE_MAP.SAV_COLUMN is NOT NULL -- pass --sav-column <text> ` +
+        `explicitly (e.g. for a metaphysical variable never loaded into the DW yet).`
+      );
+    }
+    savColumnNote = args.savColumn ? ' (explicit override)' : ' (resolved from DW_DIM_VARIABLE)';
+    const variableLabel = args.variableLabel || variableRow.NAME;
+    sourceColumns = ['ID_VARIABLE', 'VARIABLE_LABEL'];
+    sourceValues = [escNum(variableRow.ID_VARIABLE), esc(variableLabel)];
+    sourceDescription = `Variable: ID_VARIABLE=${variableRow.ID_VARIABLE}  "${variableRow.NAME}"  (${variableRow.VARIABLE_TYPE}, construct "${variableRow.CONSTRUCT_NAME}")`;
+    sourceColumnForLookup = 'ID_VARIABLE';
+    sourceValueForLookup = variableRow.ID_VARIABLE;
+  }
+
+  const existing = await findExisting(db, savColumn, sourceColumnForLookup, sourceValueForLookup);
   if (existing.length > 0 && !args.allowDuplicate) {
     const list = existing.map((r) => `  ID_MAPPING=${r.ID_MAPPING}  ID_VIRTUE=${r.ID_VIRTUE}  SAV_COLUMN=${r.SAV_COLUMN}  CONFIDENCE_LEVEL=${r.CONFIDENCE_LEVEL}  NUMBER_CONFIRMATIONS=${r.NUMBER_CONFIRMATIONS}`).join('\n');
     throw new Error(
-      `Variable "${variableRow.NAME}" (ID_VARIABLE=${variableRow.ID_VARIABLE}, SAV_COLUMN=${savColumn}) ` +
+      `${sourceColumnForLookup}=${sourceValueForLookup} (SAV_COLUMN=${savColumn}) ` +
       `already has ${existing.length} row(s) in GDX_VT_VARIABLE_VIRTUE_MAP:\n${list}\n` +
       `Pass --update <id_mapping> to change one of these rows' content, --confirm <id_mapping> to add a ` +
       `corroboration without changing content, or --allow-duplicate to add another on purpose.`
     );
   }
 
-  const columns = ['ID_VIRTUE', 'ID_VARIABLE', 'SAV_COLUMN', 'VARIABLE_LABEL', 'RECORDED_BEHAVIOR',
+  const columns = ['ID_VIRTUE', 'SAV_COLUMN', ...sourceColumns, 'RECORDED_BEHAVIOR',
     'JUSTIFICATION_DEFICIT', 'JUSTIFICATION_STRENGTH', 'SCALE_POLARITY', 'CONFIDENCE_LEVEL',
     'NUMBER_CONFIRMATIONS', 'CONFIRMATION_BY', 'NAME_INSTITUTION'];
-  const values = [escNum(virtueRow.ID), escNum(variableRow.ID_VARIABLE), esc(savColumn), esc(variableLabel),
+  const values = [escNum(virtueRow.ID), esc(savColumn), ...sourceValues,
     esc(args.behavior), esc(args.justificationDeficit), esc(args.justificationStrength), esc(args.scalePolarity),
     esc(confidence), '1', esc(args.confirmedBy), esc(args.institution)];
 
   const sql = `INSERT INTO GDX_VT_VARIABLE_VIRTUE_MAP (${columns.join(', ')}) VALUES (${values.join(', ')})`;
 
   console.log(`${args.dryRun ? '[DRY RUN] ' : ''}Resolved:`);
-  console.log(`  Variable:   ID_VARIABLE=${variableRow.ID_VARIABLE}  "${variableRow.NAME}"  (${variableRow.VARIABLE_TYPE}, construct "${variableRow.CONSTRUCT_NAME}")`);
-  console.log(`  SAV_COLUMN: ${savColumn}${args.savColumn ? ' (explicit override)' : ' (resolved from DW_DIM_VARIABLE)'}`);
+  console.log(`  Source:     ${sourceDescription}`);
+  console.log(`  SAV_COLUMN: ${savColumn}${savColumnNote}`);
   console.log(`  Virtue:     ID_VIRTUE=${virtueRow.ID}  ORDER_NUM=${args.virtue}  -> "${virtueRow.NAME_PT}" (${virtueRow.NAME_EN})`);
   console.log(`  Polarity:   ${args.scalePolarity}${args.scalePolarity === 'NEGATIVE' ? '  (a HIGH score on this variable is the deficit, a LOW score is the strength -- inverted from the usual case)' : ''}`);
   console.log(`  Confidence: ${confidence}`);
@@ -399,6 +449,10 @@ async function main() {
     database: requireEnv('GDX_HUMAN_FB_DATABASE'),
     user: requireEnv('GDX_HUMAN_FB_USER'),
     password: requireEnv('GDX_HUMAN_FB_PASSWORD'),
+    // Pinned (not auto-negotiated): harmless against a local Firebird 2.5 target, required
+    // against a Firebird 3+ target that only offers this account Legacy_Auth -- same fix as
+    // _shared/account_gate/check_account_registration.js and the 16.hypotheses.non.fingo scripts.
+    pluginName: Firebird.AUTH_PLUGIN_LEGACY,
     lowercase_keys: false,
     role: null,
     pageSize: 4096,

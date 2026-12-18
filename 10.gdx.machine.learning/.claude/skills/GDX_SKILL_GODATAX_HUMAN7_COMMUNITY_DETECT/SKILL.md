@@ -1,6 +1,6 @@
 ---
 name: GDX_SKILL_GODATAX_HUMAN7_COMMUNITY_DETECT
-description: Runs Model 2 (community detection) from 10.gdx.machine.learning/Septenary_Link_Prediction_and_Community_Detection.md against the GDX_HUMAN knowledge graph in Neo4j -- unsupervised Louvain clustering (cross-checked with Label Propagation) over the catalog subgraph, compared against the existing septenary-level/chakra labels to see which structural clusters match, span, or fall outside the philosophical mapping. Reads only Neo4j, never Firebird. Writes a timestamped Markdown report to 10.gdx.machine.learning/. Use when the user asks whether the graph's own structure supports the septenary/chakra mapping, or wants a fresh read after the graph changes.
+description: Runs Model 2 (community detection) from 10.gdx.machine.learning/Septenary_Link_Prediction_and_Community_Detection.md against the GDX_HUMAN knowledge graph in Neo4j -- unsupervised Louvain clustering (cross-checked with Label Propagation) over the catalog subgraph, compared against the existing septenary-level/chakra labels to see which structural clusters match, span, or fall outside the philosophical mapping. Writes a timestamped Markdown report to 10.gdx.machine.learning/ AND (2026-12-17) the same results as rows in GDX_ML_COMMUNITY_RUN/COMMUNITY/MEMBER on the local Firebird database (never the shared web one). Use when the user asks whether the graph's own structure supports the septenary/chakra mapping, or wants a fresh read after the graph changes.
 ---
 
 # GDX_SKILL_GODATAX_HUMAN7_COMMUNITY_DETECT
@@ -13,11 +13,23 @@ against the existing septenary-level/chakra labels to see whether the philosophi
 groupings agree with the graph's own connectivity, or diverge from it in a way worth a second
 look.
 
-## Reads only Neo4j — never Firebird
+## Reads the graph from Neo4j; writes its own results to local Firebird
 
-Same as `GDX_SKILL_GODATAX_HUMAN7_LINK_PRED`: no `GDX_HUMAN_FB_*` variables, no
-`node-firebird` import, connects only to the Neo4j graph
-`GDX_SKILL_GODATAX_HUMAN7_BY_SPU` already populated.
+The model itself connects only to the Neo4j graph `GDX_SKILL_GODATAX_HUMAN7_BY_SPU` already
+populated.
+
+**2026-12-17 extension:** every real (non-`--dry-run`) run now ALSO inserts the same numbers as
+structured rows into `GDX_ML_COMMUNITY_RUN` / `GDX_ML_COMMUNITY` / `GDX_ML_COMMUNITY_MEMBER` on
+the **local** `GODATAX7HPH.GDB` (`GDX_HUMAN_FB_*` env vars, same convention as every other
+Firebird-writing `GDX_HUMAN` skill) -- see
+`10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql`. The `.md` report stays the
+primary artifact. The three tables must already exist -- run
+`node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local` once first; this
+skill never creates its own schema, and a run proceeds with a loud warning (report still
+written) rather than failing outright if that Firebird write errors. This is a **local-only**
+write -- pushing `GDX_ML_*` to the shared web database is `GDX_SKILL_UPDATE_WEB`'s job (it
+discovers every local table automatically). `--dry-run` skips this write exactly like it skips
+the `.md` file.
 
 ## Scoped to one study — but only as an identity check
 
@@ -58,9 +70,14 @@ curious why that skill's method section reads very differently.
 - **Never treats a mismatch as a refutation.** Per the design doc's own caveat: a community
   spanning two levels is a prompt to investigate the actual construct definitions, not proof
   the septenary framework is wrong. The report states this every run.
-- **Never writes anything** — to the graph, to `GDX_PSY_SEPT_LEVEL_PSY_MAP`, or to Firebird.
-  Fully read-only, same as `GDX_SKILL_GODATAX_HUMAN7_LINK_PRED`.
-- **Never connects to Firebird.**
+- **Never writes anything back to the graph**, nor to `GDX_PSY_SEPT_LEVEL_PSY_MAP` or any other
+  source table -- fully read-only on the Neo4j/Firebird catalog side.
+- **Never pushes to the shared web database.** The local Firebird write above is local-only;
+  `GDX_SKILL_UPDATE_WEB` is the one skill that pushes local tables to `firebird.godatax.com`.
+- **Never fabricates an ID_SEPTENARY_LEVEL/ID_INSTRUMENT/ID_VARIABLE FK on the Firebird rows.**
+  A level/instrument/variable name that doesn't resolve against the local catalog is stored
+  with that FK column NULL and the raw label text kept in `MATCHED_LEVEL_LABELS`/
+  `MEMBER_LABEL` instead.
 
 Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on `firebird.godatax.com` (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `firebird.godatax.com` unreachable stops with a no-connection error.
 
@@ -80,7 +97,8 @@ file per run, old runs never overwritten).
 ## Files in this skill
 
 - `scripts/community_detect.js` — projects the graph, runs Louvain + Label Propagation, reads
-  the result against the septenary/chakra labels, writes the report (Node.js +
-  `neo4j-driver`, no native dependency, no Firebird driver)
+  the result against the septenary/chakra labels, writes the report, and (2026-12-17) inserts
+  the same results into local Firebird (`neo4j-driver` + `node-firebird`)
 - `scripts/package.json`
-- `.env.example` — Neo4j connection variable template (no secrets)
+- `.env.example` — `NEO4J_*` (the graph) and `GDX_HUMAN_FB_*` (the local Firebird write)
+  connection variable template (no secrets)

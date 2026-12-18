@@ -150,7 +150,7 @@ async function main() {
   console.log(`Connecting to ${options.host}:${options.port}${options.database} as ${options.user} ...`);
   const db = await connect(options);
   try {
-    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY FROM GDX_PSY_STUDY WHERE TITLE = ?', [studyTitle]);
+    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE TITLE = ?', [studyTitle]);
     if (studyRows.length === 0) {
       throw new Error(
         `Study "${studyTitle}" (slug "${args.study}") not found in GDX_PSY_STUDY. Run ` +
@@ -158,6 +158,9 @@ async function main() {
       );
     }
     const studyId = studyRows[0].ID_STUDY;
+    // GDX_PSY_STUDY_PARTICIPANT's FK to GDX_PSY_STUDY is composite
+    // (ID_STUDY, ID_USER_STUDENT) -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const studyUserId = studyRows[0].ID_USER_STUDENT;
 
     // Candidates: cardiac-coherence persons with at least one real session,
     // not yet claimed by ANY study's GDX_PSY_STUDY_PARTICIPANT row. See the
@@ -192,9 +195,9 @@ async function main() {
       summary.associated.push(`ID_PERSON=${c.ID_PERSON} (EXTERNAL_CODE=${c.EXTERNAL_CODE || 'NULL'})`);
       if (!args.dryRun) {
         await query(db,
-          `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_PERSON, ANONYMOUS_CODE, CONSENT)
-           VALUES (?, ?, ?, 0)`,
-          [studyId, c.ID_PERSON, c.EXTERNAL_CODE]);
+          `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_USER_STUDENT, ID_PERSON, ANONYMOUS_CODE, CONSENT)
+           VALUES (?, ?, ?, ?, 0)`,
+          [studyId, studyUserId, c.ID_PERSON, c.EXTERNAL_CODE]);
       }
     }
 

@@ -1,6 +1,6 @@
 ---
 name: GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS
-description: Interactively associates ONE psychometric or metaphysical variable (GDX_PSY_VARIABLE, any VARIABLE_TYPE, from 2.relational.model.psychometrics) to a Septenary Constitution level (GDX_PSY_SEPT_LEVEL_PSY_MAP), a Way of Thomas Aquinas (GDX_TA_WAY_SEPT_MAP), or a Kundalini Chakra (GDX_PSY_CHAKRA_VAR_MAP) -- asking the user for the recorded behavior, the correspondence justification, the confidence level, and (mandatory) who is confirming it and their institution, never inventing any of them. Also handles confirming an EXISTING association (adds a corroboration, +1 on NUMBER_CONFIRMATIONS, without touching its content). Use when the user wants to connect/map/link a specific variable (e.g. an OT-7 metaphysical variable, or any existing psychometric variable) to one of these three frameworks, or wants to confirm/corroborate one that already exists -- one association at a time, not for onboarding a whole new study's variables in batch (that is GDX_SKILL_LOAD_SEPT_MAPS_DB's job).
+description: Interactively associates ONE psychometric or metaphysical variable (GDX_PSY_VARIABLE, any VARIABLE_TYPE, from 2.relational.model.psychometrics) -- OR, alternatively, ONE of the 7 Trivium/Quadrivium liberal arts (GDX_LIBERAL_ART_MAP, 14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql, via --liberal-art) -- to a Septenary Constitution level (GDX_PSY_SEPT_LEVEL_PSY_MAP), a Way of Thomas Aquinas (GDX_TA_WAY_SEPT_MAP), or a Kundalini Chakra (GDX_PSY_CHAKRA_VAR_MAP) -- asking the user for the recorded behavior, the correspondence justification, the confidence level, and (mandatory) who is confirming it and their institution, never inventing any of them. Also handles confirming an EXISTING association (adds a corroboration, +1 on NUMBER_CONFIRMATIONS, without touching its content). Use when the user wants to connect/map/link a specific variable or liberal art (e.g. an OT-7 metaphysical variable, any existing psychometric variable, or one of the 7 arts themselves) to one of these three frameworks, or wants to confirm/corroborate one that already exists -- one association at a time, not for onboarding a whole new study's variables in batch (that is GDX_SKILL_LOAD_SEPT_MAPS_DB's job).
 ---
 
 # GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS
@@ -115,6 +115,24 @@ If more than one variable matches, the script lists every `ID_VARIABLE` +
 name + `VARIABLE_TYPE` + construct and stops — show that list to the user,
 get a decision, then re-run with `--variable-id <id>` instead of `--variable`.
 
+## Step 1b — alternative source: a liberal art instead of a variable
+
+If the user wants to link one of the **7 Trivium/Quadrivium liberal arts**
+themselves (Grammar, Logic, Rhetoric, Arithmetic, Geometry, Music, Astronomy
+— `GDX_LIBERAL_ART_MAP`, `14.metaphysical.measuring.instrument/artifacts/
+gdx_liberal_art.sql`) to a septenary level/way/chakra, instead of a
+`GDX_PSY_VARIABLE`, use `--liberal-art <1-7>` (`GDX_LIBERAL_ART_MAP.ORDER_NUM`)
+in place of `--variable`/`--variable-id` — never both at once, the script
+rejects that as ambiguous. `ID_VARIABLE`/`ID_INSTRUMENT` stay `NULL` on the
+written row; the art's own variable/instrument link (if any) already lives on
+its own `GDX_LIBERAL_ART_MAP` row, not duplicated here. `VARIABLE_LABEL`
+defaults to `"<art name> (Liberal Art)"` and `INSTRUMENT_LABEL` to
+`"Liberal Arts (Trivium/Quadrivium)"` (both overridable) since septenary/chakra
+require these NOT NULL. This is how each art gets its OWN correspondence
+instead of all 7 collapsing onto one bulk, OT-7-construct-wide row (see
+`OT7_Instrumento_Metafisico.md` §4 for why that collapse happened before this
+extension existed).
+
 ## Step 2 — choose the target and confirm the catalog row
 
 Ask: Septenary Constitution, Way of Aquinas, or Chakra? Then which one
@@ -188,7 +206,11 @@ in the chosen target table (none of the three tables has a `UNIQUE` on
   `GDX_TA_WAY`, `GDX_PSY_CHAKRA`) — only the three association tables.
 - **Never runs DDL.** `GDX_PSY_CHAKRA_VAR_MAP` must already exist for
   `--target chakra` to work; the script fails with a clear message (pointing
-  at `metaphysical_variable_chakra_map_firebird25.sql`) if it doesn't.
+  at `metaphysical_variable_chakra_map_firebird25.sql`) if it doesn't. Same for
+  `--liberal-art`, which requires `GDX_LIBERAL_ART_MAP`
+  (`artifacts/gdx_liberal_art.sql`) to already exist.
+- **Never allows `--liberal-art` together with `--variable`/`--variable-id`.**
+  A row is scoped by exactly one source; passing both is a startup error.
 - **Never hardcodes Firebird credentials.** Same `.env`/`.env.example`
   pattern as every sibling skill.
 
@@ -214,6 +236,11 @@ node associate_variable.js --variable-id <id> --target way --way <1-5> \
 
 # Chakra (requires metaphysical_variable_chakra_map_firebird25.sql applied first)
 node associate_variable.js --variable-id <id> --target chakra --chakra <1-7> \
+  --behavior "<text>" --justification "<text>" \
+  --confirmed-by "<name>" --institution "<name>" --dry-run
+
+# Liberal art as the source instead of a variable (requires artifacts/gdx_liberal_art.sql applied)
+node associate_variable.js --liberal-art <1-7> --target chakra --chakra <1-7> \
   --behavior "<text>" --justification "<text>" \
   --confirmed-by "<name>" --institution "<name>" --dry-run
 
@@ -250,4 +277,9 @@ node associate_variable.js --confirm <id_mapping> --target <septenary|way|chakra
   `NAME_INSTITUTION` to all three target tables (already applied; required
   for `--confirmed-by`/`--institution`/`--confirm` to work).
 - `14.metaphysical.measuring.instrument/plan_to_GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS.md`
-  — the design plan this skill was built from.
+  — the design plan this skill was built from (see its "Liberal Art source
+  extension" addendum for the `--liberal-art` flag).
+- `14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql` — the
+  DDL for `GDX_LIBERAL_ART_MAP` (the 7 liberal arts) and the `ID_LIBERAL_ART`
+  FK it added to this skill's three target tables. Apply once before using
+  `--liberal-art`.

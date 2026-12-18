@@ -1,6 +1,6 @@
 ---
 name: GDX_SKILL_GODATAX_HUMAN7_LINK_PRED
-description: Runs Model 1 (link prediction) from 10.gdx.machine.learning/Septenary_Link_Prediction_and_Community_Detection.md against the GDX_HUMAN knowledge graph in Neo4j -- FastRP node embeddings + two independently-trained classifiers suggest, for every GDX_PSY_VARIABLE with no existing mapping, a ranked top-3 list of candidate GDX_PSY_SEPTENARY_LEVEL targets AND (2026-10-15) a ranked top-3 list of candidate GDX_VT_VIRTUE (Virtology) targets. Reads only Neo4j, never Firebird. Writes a timestamped Markdown report to 10.gdx.machine.learning/. Use when the user asks which level or which virtue an unmapped psychometric variable most likely belongs to, or to refresh those suggestions after the graph changes.
+description: Runs Model 1 (link prediction) from 10.gdx.machine.learning/Septenary_Link_Prediction_and_Community_Detection.md against the GDX_HUMAN knowledge graph in Neo4j -- FastRP node embeddings + two independently-trained classifiers suggest, for every GDX_PSY_VARIABLE with no existing mapping, a ranked top-3 list of candidate GDX_PSY_SEPTENARY_LEVEL targets AND (2026-10-15) a ranked top-3 list of candidate GDX_VT_VIRTUE (Virtology) targets. Writes a timestamped Markdown report to 10.gdx.machine.learning/ AND (2026-12-17) the same results as rows in GDX_ML_LINK_PRED_RUN/TARGET/SUGGESTION on the local Firebird database (never the shared web one). Use when the user asks which level or which virtue an unmapped psychometric variable most likely belongs to, or to refresh those suggestions after the graph changes.
 ---
 
 # GDX_SKILL_GODATAX_HUMAN7_LINK_PRED
@@ -22,13 +22,26 @@ since the only things that actually differ between the two targets are the targe
 and the materialized relationship name; everything else (embeddings, Track B's design, Track
 A's AUCPR-only role, the `--dry-run` write gate) is identical code, now parameterized once.
 
-## Reads only Neo4j — never Firebird
+## Reads the graph from Neo4j; writes its own results to local Firebird
 
-This skill connects **only** to the Neo4j graph `GDX_SKILL_GODATAX_HUMAN7_BY_SPU`
-(`9.knowledge.graph`) already populated. It has no `GDX_HUMAN_FB_*` environment variables and
-never imports `node-firebird`. If the graph hasn't been populated for the study you're
-targeting yet, this skill's own `GDX_PSY_STUDY` check fails with a clear message telling you
-to run `GDX_SKILL_GODATAX_HUMAN7_BY_SPU --study <slug>` first.
+The model itself runs against the Neo4j graph `GDX_SKILL_GODATAX_HUMAN7_BY_SPU`
+(`9.knowledge.graph`) already populated. If the graph hasn't been populated for the study
+you're targeting yet, this skill's own `GDX_PSY_STUDY` check fails with a clear message telling
+you to run `GDX_SKILL_GODATAX_HUMAN7_BY_SPU --study <slug>` first.
+
+**2026-12-17 extension:** every real (non-`--dry-run`) run now ALSO inserts the same numbers as
+structured rows into `GDX_ML_LINK_PRED_RUN` / `GDX_ML_LINK_PRED_TARGET` /
+`GDX_ML_LINK_PRED_SUGGESTION` on the **local** `GODATAX7HPH.GDB` (`GDX_HUMAN_FB_*` env vars,
+same convention as every other Firebird-writing `GDX_HUMAN` skill) -- see
+`10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql`. The `.md` report stays the
+primary artifact; these rows make the same results queryable against the rest of the relational
+model. The three tables must already exist -- run
+`node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local` once first; this
+skill never creates its own schema, and a run proceeds with a loud warning (report still
+written) rather than failing outright if that Firebird write errors. This is a **local-only**
+write -- pushing `GDX_ML_*` to the shared web database is `GDX_SKILL_UPDATE_WEB`'s job (it
+discovers every local table automatically, no extra configuration needed there). `--dry-run`
+skips this write exactly like it skips the two graph writes and the `.md` file.
 
 ## Scoped to one study — but only as an identity check
 
@@ -121,7 +134,12 @@ If a future Aura Graph Analytics release fixes this, Track B could be retired in
   count every run for both targets (18 `MAPS_TO_LEVEL` / 17 `MAPS_TO_VIRTUE` as of 2026-10-15)
   and repeats the design doc's small-N caveat for each: several levels/virtues have only 1-3
   (or 0) supporting examples, so every score is a triage rank, not a confident label.
-- **Never connects to Firebird.**
+- **Never pushes to the shared web database.** The Firebird write above is local-only;
+  `GDX_SKILL_UPDATE_WEB` is the one skill that pushes local tables to `firebird.godatax.com`.
+- **Never fabricates an ID_VARIABLE/ID_SEPTENARY_LEVEL/ID_VIRTUE FK on the Firebird rows.** A
+  variable/level/virtue name that doesn't resolve against the local catalog is stored with that
+  FK column NULL and the raw label text kept in the matching `*_LABEL`/`CANDIDATE_LABEL` column
+  instead -- same discipline as `GDX_PSY_SEPT_LEVEL_PSY_MAP` and every other mapping table.
 
 Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on `firebird.godatax.com` (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `firebird.godatax.com` unreachable stops with a no-connection error.
 
@@ -143,7 +161,8 @@ per run, old runs never overwritten) — now with a "Ranked level suggestions" s
 ## Files in this skill
 
 - `scripts/link_prediction.js` — projects the graph (now including `GDX_VT_VIRTUE`), computes
-  embeddings, runs both tracks for both targets (level and virtue), writes the report (Node.js
-  + `neo4j-driver`, no native dependency, no Firebird driver)
+  embeddings, runs both tracks for both targets (level and virtue), writes the report, and
+  (2026-12-17) inserts the same results into local Firebird (`neo4j-driver` + `node-firebird`)
 - `scripts/package.json`
-- `.env.example` — Neo4j connection variable template (no secrets)
+- `.env.example` — `NEO4J_*` (the graph) and `GDX_HUMAN_FB_*` (the local Firebird write)
+  connection variable template (no secrets)

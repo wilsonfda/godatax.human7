@@ -45,3 +45,8 @@ secrets.yml
 # OS
 .DS_Store
 Thumbs.db
+
+# GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2 -- BleBridge.dll is compiled locally from the committed
+# BleBridge.cs by connect_huawei_watch_gt2.ps1 on first run (via csc.exe); it is a regenerable
+# build artifact, not source.
+6.cardiac.coherence/.claude/skills/GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2/scripts/BleBridge.dll

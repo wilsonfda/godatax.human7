@@ -546,13 +546,16 @@ async function main() {
       return;
     }
 
+    // GDX_HNF_LATENT_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
     const runLabel = `${args.study}_${args.method}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
     const runRow = returningRow(await query(db, `
       INSERT INTO GDX_HNF_LATENT_RUN
-        (ID_INPUT_RUN, ID_STUDY, METHOD, RUN_LABEL, LATENT_DIMENSION_COUNT, INPUT_FEATURE_COUNT, PERSON_COUNT,
+        (ID_INPUT_RUN, ID_STUDY, ID_USER_STUDENT, METHOD, RUN_LABEL, LATENT_DIMENSION_COUNT, INPUT_FEATURE_COUNT, PERSON_COUNT,
          INPUT_SELECTION, METHOD_PARAMS, RECONSTRUCTION_LOSS, RANDOM_SEED, GENERATED_BY, NOTES)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'COMPLETE_CASES', ?, ?, ?, ?, ?) RETURNING ID_LATENT_RUN`,
-      [inputRun.ID_RUN, studyId, args.method, runLabel, dims, usableFeatures.length, personIds.length,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETE_CASES', ?, ?, ?, ?, ?) RETURNING ID_LATENT_RUN`,
+      [inputRun.ID_RUN, studyId, idUserStudent, args.method, runLabel, dims, usableFeatures.length, personIds.length,
         JSON.stringify(methodParams), reconstructionLoss, randomSeed, 'F2_GDX_SKILL_LATENT_REPRESENTATIONS', notesLines.join('\n')]));
     const latentRunId = runRow.ID_LATENT_RUN;
 

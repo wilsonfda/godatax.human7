@@ -230,10 +230,10 @@ Documented in `GoDataX_Human_7_Knowledge_Graph.md`.
 Two more skills live here: `GDX_SKILL_CREATE_SPU_AGENT` guides setting up (or confirming) the
 Neo4j Aura Agent for this graph — since Aura has no management API for an Agent's config
 (console-UI only), it checks instance connectivity and then walks a human through the console
-steps, never fabricating a "created" result it cannot verify. `GDX_SKILL_UPDATE_WEB` pushes the
-instrument/construct/variable/item catalog and every cross-framework mapping table (septenary,
-chakra, Five Ways, virtue, DW bridges) from the local onboarding database (`13.onboarding.env/`)
-to the shared `firebird.godatax.com` database — participant data is never touched.
+steps, never fabricating a "created" result it cannot verify. `GDX_SKILL_UPDATE_WEB` pushes
+EVERY table — discovered live from the local database's catalog, no allowlist, including
+participant/health data by explicit instruction — from the local onboarding database
+(`13.onboarding.env/`) to the shared `firebird.godatax.com` database.
 
 ### 4.9 `10.gdx.machine.learning/` — Two graph ML models
 
@@ -250,7 +250,9 @@ Documented in `Septenary_Link_Prediction_and_Community_Detection.md` (full desig
   the already-assigned septenary/chakra labels. Already run for real (9 communities), with real
   structural confirmations of several existing mappings.
 
-Both read **only Neo4j**, never Firebird directly.
+Both read the model itself from Neo4j only; since 2026-12-17 both also write their results
+(the same numbers as the `.md` report) into local-only `GDX_ML_*` Firebird tables — see
+`10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql`.
 
 ### 4.10 `11.gdx.llm.agent.mcp/` — LLM assistant over the graph
 
@@ -290,7 +292,7 @@ A standalone path with no Firebird Server/wire protocol: `GDX_SKILL_UP_FIREBIRD_
 `GODATAX7HPH.GDB` directly via `GDS32.DLL` (P/Invoke against the Firebird C API) from
 `godatax_human_full_ddl_no_gdx_ead_firebird25.sql`, driven by `OnBoard_GDXH7ph.ps1`/`.bat`, and
 documented step-by-step in `on.bording.txt`. This is also where `GDX_SKILL_UPDATE_WEB` (§4.8)
-reads from when pushing the catalog to the shared web database.
+reads from when pushing data to the shared web database.
 
 ### 4.13 `14.metaphysical.measuring.instrument/` — The OT-7 instrument + generic associations
 

@@ -940,8 +940,9 @@ relationship type per FK — discovered live via `RDB$` catalog introspection, n
 mapping. Scoped by `--study <slug>` since 2026-09-18. Two more skills live alongside it:
 `GDX_SKILL_CREATE_SPU_AGENT` guides (it cannot fully automate — Neo4j Aura has no management API
 for Agent configuration) setting up the project's Neo4j Aura Agent for step 11's LLM assistant;
-`GDX_SKILL_UPDATE_WEB` is a one-way push of the catalog/mapping tables (never participant data)
-from the local `13.onboarding.env/GODATAX7HPH.GDB` to the shared `firebird.godatax.com` database.
+`GDX_SKILL_UPDATE_WEB` is a one-way push of EVERY local table, discovered live (no allowlist) --
+including participant/health data by explicit instruction -- from the local
+`13.onboarding.env/GODATAX7HPH.GDB` to the shared `firebird.godatax.com` database.
 
 ### Step 10 — `10.gdx.machine.learning/` — Two graph ML models
 
@@ -1035,7 +1036,7 @@ library plus its runtime companions (`msvcr80.dll`, three ICU DLLs, `firebird.ms
 alongside it in this same folder. `on.bording.txt` is the human checklist this automates; its own
 step "1.e" (creating the project's Neo4j Aura Agent) is what `GDX_SKILL_CREATE_SPU_AGENT` (step 9)
 mirrors as a runnable script. The resulting local `.GDB` is also the source database
-`GDX_SKILL_UPDATE_WEB` (step 9) pushes the catalog/mapping tables from, one-way, to the shared
+`GDX_SKILL_UPDATE_WEB` (step 9) pushes every table from, one-way, to the shared
 `firebird.godatax.com` database.
 
 ### Step 14 — `14.metaphysical.measuring.instrument/` — OT-7 instrument + generic association skills
@@ -1459,27 +1460,31 @@ reports is the user's own typed answer); never hardcodes the prompt text or Neo4
 failed connectivity check is a warning, not a hard stop — the console guidance still prints.
 
 #### `GDX_SKILL_UPDATE_WEB`
-**Purpose:** One-way push of the instrument/construct/variable/item catalog and every
-interpretive mapping table from the local `13.onboarding.env/GODATAX7HPH.GDB` to the shared
+**Purpose:** One-way push of EVERY local table — including participant/health data, by explicit
+instruction (2026-12-16) — from the local `13.onboarding.env/GODATAX7HPH.GDB` to the shared
 `firebird.godatax.com` database.
-**Trigger:** the user asks to publish/sync/update the local instrument catalog to the web
-database.
-**Inputs:** `--tables=T1,T2,...` (optional, scoped run — validated against a fixed allowlist, a
-hard error if out of scope); both databases' connection settings.
-**Outputs:** upserted rows on the web database, by primary key, across a fixed, explicit
-allowlist (`CATALOG_TABLES` + `CONFIRMATION_TABLES` in `scripts/tables.js` — a prefix match would
-be unsafe here, unlike the sibling export skill above).
-**How it works:** for plain catalog tables, local content always overwrites web on a difference
-(no confirmation bookkeeping). For the four interpretive mapping tables
-(`GDX_PSY_SEPT_LEVEL_PSY_MAP`/`GDX_PSY_CHAKRA_VAR_MAP`/`GDX_TA_WAY_SEPT_MAP`/
-`GDX_VT_VARIABLE_VIRTUE_MAP`), content still syncs unconditionally, but `NUMBER_CONFIRMATIONS`
-only increments when the push's origin IP (auto-detected, or `GDX_SYNC_ORIGIN_IP` override)
-differs from the IP already on record — the same origin re-confirming never inflates the count.
-**Key rules:** **never** pushes anything that identifies or carries participant data
-(`GDX_PSY_STUDY*`, `GDX_PSY_PERSON`, every `GDX_PSY_*_RESULT`/`ITEM_RESPONSE`, all `GDX_CC_*`,
-`DW_DIM_PERSON`/`SESSION`, every `DW_FACT_*`) — enforced by an explicit denylist checked on every
-read/write, independent of the allowlist; never pulls web back to local (one-way only); never
-hardcodes credentials.
+**Trigger:** the user asks to publish/sync/update local data to the web database.
+**Inputs:** `--tables=T1,T2,...` (optional, scoped run — validated against the local database's
+own table list, discovered live; a hard error if the named table doesn't exist locally); both
+databases' connection settings.
+**Outputs:** upserted rows on the web database, by primary key, across every non-system table
+discovered live from the local connection's `RDB$RELATIONS` catalog (`scripts/introspect.js`'s
+`listTables`, the same live-introspection approach as the sibling export skill above) — no
+allowlist, no denylist. A table with no primary key is skipped (logged, not fatal) rather than
+aborting the run.
+**How it works:** which upsert rule applies is decided per table by column shape, not by name:
+`scripts/tables.js`'s `isConfirmationTable()` checks for the `NUMBER_CONFIRMATIONS`/
+`CONFIRMATION_BY` column pair. Plain tables: local content always overwrites web on a difference
+(no confirmation bookkeeping). Confirmation-shaped tables (e.g. `GDX_PSY_SEPT_LEVEL_PSY_MAP`/
+`GDX_PSY_CHAKRA_VAR_MAP`/`GDX_TA_WAY_SEPT_MAP`/`GDX_VT_VARIABLE_VIRTUE_MAP`): content still syncs
+unconditionally, but `NUMBER_CONFIRMATIONS` only increments when the push's origin IP
+(auto-detected, or `GDX_SYNC_ORIGIN_IP` override) differs from the IP already on record — the same
+origin re-confirming never inflates the count.
+**Key rules:** never pulls web back to local (one-way only); never hardcodes credentials. **Note:**
+earlier versions of this skill kept a fixed allowlist plus a denylist specifically to keep
+participant-identifying/health data (`GDX_PSY_PERSON`, evaluations, item responses, all
+`GDX_CC_*`, every `DW_FACT_*`, etc.) out of the web push — that protection was removed by explicit
+user instruction; this skill now syncs that data too.
 
 ### `10.gdx.machine.learning/`
 
@@ -1500,8 +1505,10 @@ regression (Hadamard-product features) to actually rank candidates — a deliber
 a verified Aura Graph Analytics bug where `predict.*` mis-resolves relationship endpoints on a
 multi-label projection.
 **Key rules:** never auto-writes to `GDX_PSY_SEPT_LEVEL_PSY_MAP` (a human still adds the accepted
-suggestion to `knowledge.js` by hand); never connects to Firebird; the report always states the
-exact positive-example count (small-N caveat).
+suggestion to `knowledge.js` by hand); the report always states the exact positive-example count
+(small-N caveat). Since 2026-12-17, every real run also inserts the same numbers into local-only
+`GDX_ML_LINK_PRED_RUN`/`TARGET`/`SUGGESTION` Firebird tables (never the shared web database —
+see `10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql`).
 
 #### `GDX_SKILL_GODATAX_HUMAN7_COMMUNITY_DETECT`
 **Purpose:** Model 2 — unsupervised check of whether the graph's own structure supports the
@@ -1514,9 +1521,10 @@ graph's own connectivity, or wants a fresh read after the graph changes.
 (unlike Model 1's `MAPS_TO_LEVEL`, which would defeat the point here); runs Louvain
 (`gds.louvain.stream`); cross-checks with Label Propagation; for every non-trivial community,
 reports which septenary levels/chakras appear inside it (exact match / spans several / none).
-**Key rules:** fully read-only (writes nothing, anywhere); never treats a mismatch as a
-refutation of the septenary framework — only as a prompt to investigate; never connects to
-Firebird.
+**Key rules:** never writes back to the graph; never treats a mismatch as a refutation of the
+septenary framework — only as a prompt to investigate. Since 2026-12-17, every real run also
+inserts the same numbers into local-only `GDX_ML_COMMUNITY_RUN`/`COMMUNITY`/`MEMBER` Firebird
+tables (never the shared web database).
 
 ### `12.gdx.virtology/`
 
@@ -2491,6 +2499,7 @@ flowchart TB
     S7 -->|GDX_SKILL_MAKE_DASHBOARS_DW| S8
     S7 -->|GDX_SKILL_LINK_SUGGESTIONS / IDENTIFY_VIRTUES| S12
     S9 -->|FastRP + Louvain| S10
+    S10 -.->|GDX_ML_* results, local-only| S2
     S9 -->|Cypher queries| S11
     S10 -.->|reviewed suggestions, human review| S3
     S13 -.->|GDX_SKILL_UP_FIREBIRD_DB| S2

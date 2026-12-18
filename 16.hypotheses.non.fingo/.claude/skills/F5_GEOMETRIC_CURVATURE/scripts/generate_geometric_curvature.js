@@ -228,15 +228,17 @@ function isoForLabel(d) {
   return d.toISOString().replace(/[:.]/g, '-');
 }
 
-async function insertVisDepthRun(db, { studyId, sourceKind, cdiRunId, cdihRunId, gain, personCount }) {
+async function insertVisDepthRun(db, { studyId, idUserStudent, sourceKind, cdiRunId, cdihRunId, gain, personCount }) {
   const sourceLabel = sourceKind === 'CDIX' ? `CDI${cdiRunId}` : `CDIH${cdihRunId}`;
   const runLabel = `${studyId}_VISDEPTH_${sourceLabel}_g${gain}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_VISDEPTH_RUN
-      (ID_STUDY, SOURCE_KIND, ID_CDI_RUN, ID_CDIH_RUN, VISUAL_GAIN, RUN_LABEL, PERSON_COUNT, SCALAR_CURVATURE_COMPUTED, SCALAR_CURVATURE_SCOPE_NOTE, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      (ID_STUDY, ID_USER_STUDENT, SOURCE_KIND, ID_CDI_RUN, ID_CDIH_RUN, VISUAL_GAIN, RUN_LABEL, PERSON_COUNT, SCALAR_CURVATURE_COMPUTED, SCALAR_CURVATURE_SCOPE_NOTE, GENERATED_BY)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     RETURNING ID_VISDEPTH_RUN`,
-    [studyId, sourceKind, cdiRunId, cdihRunId, gain, runLabel, personCount, SCALAR_CURVATURE_SCOPE_NOTE_VISDEPTH, 'F5_GEOMETRIC_CURVATURE']));
+    // GDX_HNF_VISDEPTH_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, sourceKind, cdiRunId, cdihRunId, gain, runLabel, personCount, SCALAR_CURVATURE_SCOPE_NOTE_VISDEPTH, 'F5_GEOMETRIC_CURVATURE']));
   return { id: row.ID_VISDEPTH_RUN, runLabel };
 }
 
@@ -250,15 +252,17 @@ async function insertVisDepthValues(db, visDepthRunId, values, gain) {
   }
 }
 
-async function insertDepthCurveRun(db, { studyId, sourceKind, cdiRunId, cdihRunId, sigma, personCount }) {
+async function insertDepthCurveRun(db, { studyId, idUserStudent, sourceKind, cdiRunId, cdihRunId, sigma, personCount }) {
   const sourceLabel = sourceKind === 'CDIX' ? `CDI${cdiRunId}` : `CDIH${cdihRunId}`;
   const runLabel = `${studyId}_DEPTHCURVE_${sourceLabel}_s${sigma}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_DEPTHCURVE_RUN
-      (ID_STUDY, SOURCE_KIND, ID_CDI_RUN, ID_CDIH_RUN, CURVE_SIGMA, RUN_LABEL, PERSON_COUNT, SCALAR_CURVATURE_COMPUTED, SCALAR_CURVATURE_SCOPE_NOTE, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      (ID_STUDY, ID_USER_STUDENT, SOURCE_KIND, ID_CDI_RUN, ID_CDIH_RUN, CURVE_SIGMA, RUN_LABEL, PERSON_COUNT, SCALAR_CURVATURE_COMPUTED, SCALAR_CURVATURE_SCOPE_NOTE, GENERATED_BY)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     RETURNING ID_DEPTHCURVE_RUN`,
-    [studyId, sourceKind, cdiRunId, cdihRunId, sigma, runLabel, personCount, SCALAR_CURVATURE_SCOPE_NOTE_DEPTHCURVE, 'F5_GEOMETRIC_CURVATURE']));
+    // GDX_HNF_DEPTHCURVE_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, sourceKind, cdiRunId, cdihRunId, sigma, runLabel, personCount, SCALAR_CURVATURE_SCOPE_NOTE_DEPTHCURVE, 'F5_GEOMETRIC_CURVATURE']));
   return { id: row.ID_DEPTHCURVE_RUN, runLabel };
 }
 
@@ -359,6 +363,7 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
 
     let cdiRunId = null, cdihRunId = null, sourceRunLabel, values;
     if (args.sourceKind === 'CDIX') {
@@ -389,7 +394,7 @@ async function main() {
       }
 
       const { id: visDepthRunId, runLabel } = await insertVisDepthRun(db, {
-        studyId, sourceKind: args.sourceKind, cdiRunId, cdihRunId, gain: args.gain, personCount: values.length,
+        studyId, idUserStudent, sourceKind: args.sourceKind, cdiRunId, cdihRunId, gain: args.gain, personCount: values.length,
       });
       await insertVisDepthValues(db, visDepthRunId, values, args.gain);
 
@@ -404,7 +409,7 @@ async function main() {
       }
 
       const { id: depthCurveRunId, runLabel } = await insertDepthCurveRun(db, {
-        studyId, sourceKind: args.sourceKind, cdiRunId, cdihRunId, sigma: args.sigma, personCount: values.length,
+        studyId, idUserStudent, sourceKind: args.sourceKind, cdiRunId, cdihRunId, sigma: args.sigma, personCount: values.length,
       });
       await insertDepthCurveValues(db, depthCurveRunId, values);
 

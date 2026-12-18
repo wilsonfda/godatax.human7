@@ -7,7 +7,8 @@
     "method": "Cross-sectional online self-report questionnaire, single wave.",
     "start_date": "2026-10-01",
     "end_date": null,
-    "status": "PLANNED"
+    "status": "PLANNED",
+    "id_user_student": 3
   },
   "instruments": [
     {

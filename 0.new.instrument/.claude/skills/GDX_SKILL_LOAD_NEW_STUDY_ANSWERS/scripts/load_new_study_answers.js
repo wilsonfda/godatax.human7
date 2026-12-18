@@ -427,11 +427,14 @@ async function main() {
   console.log(`Connecting to ${options.host}:${options.port}${options.database} as ${options.user} ...`);
   const db = await connect(options);
   try {
-    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY FROM GDX_PSY_STUDY WHERE TITLE = ?', [meta.studyTitle]);
+    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE TITLE = ?', [meta.studyTitle]);
     if (studyRows.length === 0) {
       throw new Error(`Study "${meta.studyTitle}" (from META) not found in GDX_PSY_STUDY -- was it removed after this workbook was exported?`);
     }
     const studyId = studyRows[0].ID_STUDY;
+    // GDX_PSY_STUDY_PARTICIPANT's FK to GDX_PSY_STUDY is composite
+    // (ID_STUDY, ID_USER_STUDENT) -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const studyUserId = studyRows[0].ID_USER_STUDENT;
     if (meta.studyId && studyId !== meta.studyId) {
       console.log(`NOTE: GDX_PSY_STUDY.ID_STUDY is now ${studyId}; this workbook was exported when it was ${meta.studyId}. Continuing with the current id.`);
     }
@@ -484,9 +487,9 @@ async function main() {
         if (!args.dryRun) {
           const entryDate = participant.applicationDate ? new Date(participant.applicationDate) : new Date();
           await query(db,
-            `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_PERSON, ANONYMOUS_CODE, ENTRY_DATE, CONSENT)
-             VALUES (?, ?, ?, ?, ?)`,
-            [studyId, personId, participant.externalId, entryDate, participant.consent]);
+            `INSERT INTO GDX_PSY_STUDY_PARTICIPANT (ID_STUDY, ID_USER_STUDENT, ID_PERSON, ANONYMOUS_CODE, ENTRY_DATE, CONSENT)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [studyId, studyUserId, personId, participant.externalId, entryDate, participant.consent]);
         }
       }
     } else {

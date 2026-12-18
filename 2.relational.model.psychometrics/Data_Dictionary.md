@@ -1234,7 +1234,7 @@ exists in the central person dimension.
 | `0.new.instrument` | Hosts the onboarding **skills** (`GDX_SKILL_NEW_STUDY`, `GDX_SKILL_RECORD_NEW_STUDY`, `GDX_SKILL_EXPORT_NEW_STUDY`, `GDX_SKILL_LOAD_NEW_STUDY_ANSWERS`, `GDX_SKILL_GENERATE_GOOGLE_FORM`, `GDX_SKILL_LOAD_GOOGLE_FORM_ANSWERS`, `GDX_SKILL_DELETE_STUDY`) that **write into** the tables already defined in §1.1 (`GDX_PSY_STUDY`, `GDX_PSY_INSTRUMENT`, etc.) — it is a process/pipeline layer, not a schema of its own. |
 | `8.gdx.dashboards` | Generates self-contained HTML charts by **reading** the Data Warehouse (§2) and the psychometric-properties catalog (§1.1); it persists nothing back to Firebird. |
 | `9.knowledge.graph` | Projects the tables catalogued here (all but the 15 `GDX_PH_*` tables, §1.7 — see header note) into **Neo4j** (one node label per table, one relationship type per FK) — a graph database, not Firebird. |
-| `10.gdx.machine.learning` | Runs link-prediction and community-detection **on the Neo4j graph**; reads only Neo4j, writes only timestamped Markdown reports. |
+| `10.gdx.machine.learning` | Runs link-prediction and community-detection **on the Neo4j graph**; writes a timestamped Markdown report plus (since 2026-12-17) the same results into local-only `GDX_ML_*` Firebird tables — see `10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql`. |
 
 > As of 2026-10-03, `12.gdx.virtology` and `14.metaphysical.measuring.instrument`
 > were also listed here (Virtology's catalog lived only in code, in

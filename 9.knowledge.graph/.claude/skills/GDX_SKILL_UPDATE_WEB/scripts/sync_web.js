@@ -1,25 +1,26 @@
 /**
- * GDX_SKILL_UPDATE_WEB -- pushes the instrument/construct/variable catalog,
- * the septenary/chakra/Five-Ways/virtue reference tables, and the mapping
- * tables between them from the LOCAL GODATAX7HPH.GDB to the shared
- * firebird.godatax.com database. Never touches any table that identifies or
- * carries data about a real participant -- see tables.js for the exact,
- * explicit scope and what is deliberately excluded.
+ * GDX_SKILL_UPDATE_WEB -- pushes EVERY local table (discovered live from the
+ * local database's RDB$ catalog -- no allowlist, no denylist) from the LOCAL
+ * GODATAX7HPH.GDB to the shared firebird.godatax.com database, including
+ * participant-identifying and health data (GDX_PSY_PERSON, evaluations, item
+ * responses, GDX_CC_* cardiac-coherence samples, DW_FACT_*, etc.) by
+ * explicit instruction -- see tables.js.
  *
- * Two upsert modes, per table (tables.js):
- *  - CATALOG_TABLES: plain upsert. Local always wins on content; insert if
+ * Two upsert modes, decided per table by column shape (tables.js
+ * isConfirmationTable), not by name:
+ *  - Plain tables: plain upsert. Local always wins on content; insert if
  *    the row doesn't exist on the web yet, update any column that differs.
- *  - CONFIRMATION_TABLES: same content upsert, PLUS the confirmation pair
- *    (NUMBER_CONFIRMATIONS, CONFIRMATION_BY) follows a separate rule --
- *    see syncConfirmationRow(). NUMBER_CONFIRMATIONS only increments when
- *    this run's origin IP differs from the IP already recorded in
+ *  - Tables carrying NUMBER_CONFIRMATIONS + CONFIRMATION_BY: same content
+ *    upsert, PLUS the confirmation pair follows a separate rule -- see
+ *    syncConfirmationRow(). NUMBER_CONFIRMATIONS only increments when this
+ *    run's origin IP differs from the IP already recorded in
  *    CONFIRMATION_BY; the same origin confirming again leaves the count
  *    untouched (it still gets any content changes, just not +1).
  */
 
 const Firebird = require('node-firebird');
-const { describeTable } = require('./introspect');
-const { CATALOG_TABLES, CONFIRMATION_TABLES, ALL_TABLES, assertNotParticipantTable } = require('./tables');
+const { describeTable, tableExists, buildCreateTableSQL } = require('./introspect');
+const { listTables, isConfirmationTable } = require('./tables');
 const { resolveOriginIp } = require('./origin');
 const { assertAccountRegistered, AccountNotRegisteredError, NoInternetConnectionError, AccountEmailUnknownError } = require('../../../../../_shared/account_gate/check_account_registration');
 
@@ -83,8 +84,19 @@ function quoteIdentList(names) {
   return names.join(', ');
 }
 
-async function selectAll(db, table, columns) {
-  return query(db, `SELECT ${quoteIdentList(columns.map((c) => c.name))} FROM ${table}`);
+// Raw-signal and fact tables (GDX_CC_ECG_SAMPLE, GDX_CC_RR_INTERVAL,
+// DW_FACT_*, ...) can run into the hundreds of thousands of rows -- a plain
+// `SELECT *` would hold the whole table in memory at once. Page through the
+// local table by primary key instead, so peak memory stays bounded
+// regardless of table size.
+const SELECT_BATCH_SIZE = 5000;
+
+async function selectBatch(db, table, columns, primaryKey, offset, limit) {
+  return query(
+    db,
+    `SELECT FIRST ${limit} SKIP ${offset} ${quoteIdentList(columns.map((c) => c.name))} `
+    + `FROM ${table} ORDER BY ${quoteIdentList(primaryKey)}`,
+  );
 }
 
 async function selectByPk(db, table, columns, primaryKey, pkValues) {
@@ -191,17 +203,49 @@ async function syncConfirmationRow(webDb, table, columns, primaryKey, localRow, 
   if (!dryRun) await updateRow(webDb, table, setValues, primaryKey, pk);
 }
 
-async function syncTable(localDb, webDb, table, isConfirmation, originIp, dryRun) {
-  const { columns, primaryKey } = await describeTable(localDb, table);
-  const localRows = await selectAll(localDb, table, columns);
+/** If `table` doesn't exist on webDb yet, creates it there mirroring LOCAL's
+ * own columns + primary key (see introspect.js's buildCreateTableSQL for
+ * exactly what is and isn't mirrored). This is what lets a brand-new local
+ * table -- one never pushed before, like 16.hypotheses.non.fingo's
+ * GDX_HNF_RELMODEL_* tables -- get synced on its very first run instead of
+ * failing with "table unknown", without anyone having to apply a DDL
+ * migration to the web database by hand first. */
+async function ensureTableOnWeb(localDb, webDb, table, columns, primaryKey, dryRun) {
+  if (await tableExists(webDb, table)) return { created: false };
+  const sql = buildCreateTableSQL(table, columns, primaryKey);
+  if (dryRun) {
+    console.log(`${table}: does not exist on web yet -- would CREATE TABLE (columns + PK only, no FKs/CHECKs/defaults).`);
+    return { created: false, wouldCreate: true };
+  }
+  await query(webDb, sql);
+  console.log(`${table}: created on web (columns + PK only -- add FKs/CHECKs/defaults separately if this table needs them there).`);
+  return { created: true };
+}
 
-  const counters = { table, rows: localRows.length, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0 };
-  for (const localRow of localRows) {
-    if (isConfirmation) {
-      await syncConfirmationRow(webDb, table, columns, primaryKey, localRow, originIp, dryRun, counters);
-    } else {
-      await syncCatalogRow(webDb, table, columns, primaryKey, localRow, dryRun, counters);
+async function syncTable(localDb, webDb, table, originIp, dryRun) {
+  const { columns, primaryKey } = await describeTable(localDb, table);
+  const { wouldCreate } = await ensureTableOnWeb(localDb, webDb, table, columns, primaryKey, dryRun);
+  if (wouldCreate) {
+    // Dry-run and the table doesn't exist yet -- nothing to count rows against.
+    return { table, isConfirmation: isConfirmationTable(columns), rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0 };
+  }
+  const isConfirmation = isConfirmationTable(columns);
+
+  const counters = {
+    table, isConfirmation, rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0,
+  };
+  for (let offset = 0; ; offset += SELECT_BATCH_SIZE) {
+    const batch = await selectBatch(localDb, table, columns, primaryKey, offset, SELECT_BATCH_SIZE);
+    if (batch.length === 0) break;
+    counters.rows += batch.length;
+    for (const localRow of batch) {
+      if (isConfirmation) {
+        await syncConfirmationRow(webDb, table, columns, primaryKey, localRow, originIp, dryRun, counters);
+      } else {
+        await syncCatalogRow(webDb, table, columns, primaryKey, localRow, dryRun, counters);
+      }
     }
+    if (batch.length < SELECT_BATCH_SIZE) break;
   }
   return counters;
 }
@@ -229,32 +273,46 @@ async function main() {
   }
 
   const args = parseArgs(process.argv.slice(2));
-  const targetTables = args.tables || ALL_TABLES;
-  for (const t of targetTables) {
-    if (!ALL_TABLES.includes(t)) {
-      throw new Error(`${t} is not in this skill's table allowlist (see tables.js) -- refusing to touch it`);
-    }
-    // Belt-and-suspenders: never trust the allowlist alone to keep participant
-    // data out of scope -- re-check every table against the explicit denylist
-    // right before anything is read or written, even though ALL_TABLES should
-    // never contain one of these.
-    assertNotParticipantTable(t);
-  }
 
   const originIp = await resolveOriginIp();
   console.log(`Origin IP for this run: ${originIp}${args.dryRun ? '  (dry-run -- no writes will be made)' : ''}`);
 
   const localDb = await attach(connectionOptions('GDX_LOCAL_FB'));
-  const webDb = await attach(connectionOptions('GDX_WEB_FB'));
-  console.log('Connected to local and web Firebird databases.');
+  console.log('Connected to local Firebird database.');
 
   try {
+    const discovered = await listTables(localDb);
+    const targetTables = args.tables || discovered;
+    for (const t of targetTables) {
+      if (!discovered.includes(t)) {
+        throw new Error(`${t} was not found among the local database's tables -- refusing to touch it`);
+      }
+    }
+    console.log(
+      `Syncing ${targetTables.length} table(s)${args.tables ? '' : ' (every local table, no allowlist)'}.`,
+    );
+
+    // The shared web host (firebird.godatax.com) has been observed dropping a
+    // single connection partway through a long multi-table run (ECONNRESET /
+    // "Connection is closed"), which would otherwise cascade-fail every
+    // remaining table. Open a fresh web connection per table instead of one
+    // long-lived connection for the whole run, with one reconnect-and-retry
+    // on failure before giving up on that table.
     const results = [];
     for (const table of targetTables) {
-      const isConfirmation = CONFIRMATION_TABLES.includes(table);
-      const counters = await syncTable(localDb, webDb, table, isConfirmation, originIp, args.dryRun);
+      let counters;
+      try {
+        counters = await withWebConnectionRetry(
+          (webDb) => syncTable(localDb, webDb, table, originIp, args.dryRun),
+          table,
+        );
+      } catch (err) {
+        console.log(`${table}: SKIPPED -- ${err.message}`);
+        continue;
+      }
       results.push(counters);
-      const extra = isConfirmation ? `, +1 confirmation=${counters.confirmed}, same-origin-skip=${counters.sameOrigin}` : '';
+      const extra = counters.isConfirmation
+        ? `, +1 confirmation=${counters.confirmed}, same-origin-skip=${counters.sameOrigin}` : '';
       console.log(
         `${table}: ${counters.rows} local rows -> inserted=${counters.inserted} updated=${counters.updated} `
         + `unchanged=${counters.unchanged}${extra}`,
@@ -275,7 +333,57 @@ async function main() {
     if (!args.dryRun) console.log('Web database updated.');
   } finally {
     await detach(localDb);
-    await detach(webDb);
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const WEB_CONNECTION_ATTEMPTS = 4;
+const WEB_CONNECTION_RETRY_DELAY_MS = 3000;
+const WEB_ATTACH_TIMEOUT_MS = 20000;
+// Generous on purpose: each row costs 2 round-trips (SELECT-by-PK, then
+// INSERT/UPDATE) against a remote host several hundred ms away, so a
+// legitimately slow-but-working table (thousands of rows) still needs
+// minutes, not seconds -- this only exists to catch a true stall (zero
+// progress, observed in practice), not to cap a working transfer.
+const WEB_TABLE_SYNC_TIMEOUT_MS = 300000;
+
+/** Races `promise` against a timer -- Firebird.attach() and db.query() have
+ * no built-in timeout (a network stall just leaves the callback pending
+ * forever, observed in practice against the shared web host), so without
+ * this a stuck attempt never rejects and withWebConnectionRetry's own retry
+ * loop never gets a chance to run. Racing it away does not stop whatever is
+ * still in flight on that connection -- the caller must still detach() it. */
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
+  ]);
+}
+
+/** Runs `fn(webDb)` against a fresh web-database connection, retrying (each
+ * time with a fresh connection, after a short delay) if an attempt fails or
+ * hangs past its own timeout -- covers a connection dropped by the host
+ * between tables, a brief network/DNS outage (observed: ECONNRESET followed
+ * by getaddrinfo ENOTFOUND for the remote host, which clears up after a few
+ * seconds), and a silent stall (observed: a table's sync simply stops
+ * progressing, with the process still alive and no error -- the timeout
+ * above is what turns that into a retryable failure instead of a hang). */
+async function withWebConnectionRetry(fn, label) {
+  for (let attempt = 1; attempt <= WEB_CONNECTION_ATTEMPTS; attempt++) {
+    let webDb;
+    try {
+      webDb = await withTimeout(attach(connectionOptions('GDX_WEB_FB')), WEB_ATTACH_TIMEOUT_MS, `${label}: web attach`);
+      return await withTimeout(fn(webDb), WEB_TABLE_SYNC_TIMEOUT_MS, `${label}: sync`);
+    } catch (err) {
+      if (attempt === WEB_CONNECTION_ATTEMPTS) throw err;
+      console.log(`  [retry ${attempt}/${WEB_CONNECTION_ATTEMPTS - 1}] ${label}: ${err.message} -- reconnecting in ${WEB_CONNECTION_RETRY_DELAY_MS}ms`);
+      await sleep(WEB_CONNECTION_RETRY_DELAY_MS);
+    } finally {
+      if (webDb) await detach(webDb).catch(() => {});
+    }
   }
 }
 

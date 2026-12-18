@@ -43,6 +43,14 @@
  *   --variable <text>        Searches GDX_PSY_VARIABLE.NAME (CONTAINING, case-insensitive).
  *                             Must resolve to exactly one row, or pass --variable-id instead.
  *   --variable-id <id>       Exact GDX_PSY_VARIABLE.ID_VARIABLE, skips the search.
+ *   --liberal-art <1-7>      GDX_LIBERAL_ART_MAP.ORDER_NUM -- links this row to one of the 7
+ *                             Trivium/Quadrivium arts (14.metaphysical.measuring.instrument/
+ *                             artifacts/gdx_liberal_art.sql) instead of to a GDX_PSY_VARIABLE.
+ *                             Mutually exclusive with --variable/--variable-id -- a row is
+ *                             scoped by exactly one source, never both. ID_VARIABLE/
+ *                             ID_INSTRUMENT stay NULL on the written row; the art's own
+ *                             variable/instrument link (if any) already lives on its
+ *                             GDX_LIBERAL_ART_MAP row, not duplicated here.
  *   --target <kind>          Required. One of: septenary | way | chakra.
  *   --level <1-7>            Required when --target septenary. GDX_PSY_SEPTENARY_LEVEL.ORDER_NUM.
  *   --way <1-5>               Required when --target way. GDX_TA_WAY.ORDER_NUM. The septenary
@@ -124,6 +132,7 @@ function parseArgs(argv) {
   const args = {
     variable: null,
     variableId: null,
+    liberalArt: null,
     target: null,
     level: null,
     way: null,
@@ -145,6 +154,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--variable') args.variable = argv[++i];
     else if (a === '--variable-id') args.variableId = parseInt(argv[++i], 10);
+    else if (a === '--liberal-art') args.liberalArt = parseInt(argv[++i], 10);
     else if (a === '--target') args.target = argv[++i];
     else if (a === '--level') args.level = parseInt(argv[++i], 10);
     else if (a === '--way') args.way = parseInt(argv[++i], 10);
@@ -181,8 +191,14 @@ function parseArgs(argv) {
         'existing association -- this skill never invents who is confirming it.');
     }
   } else if (args.update === null) {
-    if (!args.variable && !args.variableId) {
-      throw new Error('--variable "<text>" or --variable-id <id> is required to insert a new association.');
+    const sourceCount = [args.variable || args.variableId, args.liberalArt !== null].filter(Boolean).length;
+    if (sourceCount === 0) {
+      throw new Error('--variable "<text>", --variable-id <id>, or --liberal-art <1-7> is required ' +
+        'to insert a new association.');
+    }
+    if (sourceCount > 1) {
+      throw new Error('--liberal-art is mutually exclusive with --variable/--variable-id -- ' +
+        'a row is scoped by exactly one source.');
     }
     if (!args.behavior || !args.justification) {
       throw new Error('--behavior and --justification are required to insert a new association ' +
@@ -302,6 +318,19 @@ async function resolveInstrument(db, variableRow, args) {
   return { id: null, label: variableRow.CONSTRUCT_NAME };
 }
 
+/** Resolves one row of GDX_LIBERAL_ART_MAP by its ORDER_NUM (1-7) --
+ * 14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql. Used as
+ * an alternative source to a GDX_PSY_VARIABLE when --liberal-art is passed. */
+async function resolveLiberalArt(db, orderNum) {
+  const rows = await query(db,
+    'SELECT ID_MAPPING, GROUP_NAME, NAME FROM GDX_LIBERAL_ART_MAP WHERE ORDER_NUM = ?', [orderNum]);
+  if (rows.length === 0) {
+    throw new Error(`No GDX_LIBERAL_ART_MAP row with ORDER_NUM = ${orderNum} (expected 1-7). ` +
+      `Check that gdx_liberal_art.sql has been applied.`);
+  }
+  return rows[0];
+}
+
 async function resolveCatalogTarget(db, cfg, orderNum, target) {
   const rows = await query(db,
     `SELECT ${cfg.catalogIdColumn} AS ID, ${cfg.catalogNameColumn} AS NAME FROM ${cfg.catalogTable} WHERE ORDER_NUM = ?`,
@@ -329,10 +358,10 @@ async function resolveWaySeptenaryLevel(db, wayId) {
   return rows[0].ID_SEPTENARY_LEVEL;
 }
 
-async function findExisting(db, cfg, variableId) {
+async function findExisting(db, cfg, whereColumn, whereValue) {
   let rows;
   try {
-    rows = await query(db, `SELECT * FROM ${cfg.table} WHERE ID_VARIABLE = ?`, [variableId]);
+    rows = await query(db, `SELECT * FROM ${cfg.table} WHERE ${whereColumn} = ?`, [whereValue]);
   } catch (err) {
     if (cfg.table === 'GDX_PSY_CHAKRA_VAR_MAP' && /unknown table|table unknown|not defined/i.test(err.message)) {
       throw new Error(
@@ -369,20 +398,37 @@ async function doUpdate(db, args) {
 
 async function doInsert(db, args) {
   const cfg = TARGET_CONFIG[args.target];
-  const variableRow = await resolveVariable(db, args);
-  const instrument = await resolveInstrument(db, variableRow, args);
+
+  let sourceColumns, sourceValues, sourceDescription, whereColumn, whereValue;
+  if (args.liberalArt !== null) {
+    const artRow = await resolveLiberalArt(db, args.liberalArt);
+    const variableLabel = args.variableLabel || `${artRow.NAME} (Liberal Art)`;
+    const instrumentLabel = args.instrumentLabel || 'Liberal Arts (Trivium/Quadrivium)';
+    sourceColumns = ['ID_LIBERAL_ART', 'INSTRUMENT_LABEL', 'VARIABLE_LABEL'];
+    sourceValues = [escNum(artRow.ID_MAPPING), esc(instrumentLabel), esc(variableLabel)];
+    sourceDescription = `Liberal Art: ID_LIBERAL_ART=${artRow.ID_MAPPING}  "${artRow.NAME}" (${artRow.GROUP_NAME})`;
+    whereColumn = 'ID_LIBERAL_ART';
+    whereValue = artRow.ID_MAPPING;
+  } else {
+    const variableRow = await resolveVariable(db, args);
+    const instrument = await resolveInstrument(db, variableRow, args);
+    const variableLabel = args.variableLabel || variableRow.NAME;
+    const instrumentLabel = args.instrumentLabel || instrument.label;
+    sourceColumns = ['ID_INSTRUMENT', 'INSTRUMENT_LABEL', 'ID_VARIABLE', 'VARIABLE_LABEL'];
+    sourceValues = [escNum(instrument.id), esc(instrumentLabel), escNum(variableRow.ID_VARIABLE), esc(variableLabel)];
+    sourceDescription = `Variable: ID_VARIABLE=${variableRow.ID_VARIABLE}  "${variableRow.NAME}" (${variableRow.VARIABLE_TYPE}, construct "${variableRow.CONSTRUCT_NAME}")`;
+    whereColumn = 'ID_VARIABLE';
+    whereValue = variableRow.ID_VARIABLE;
+  }
 
   const orderNum = args[cfg.orderFlag];
   const catalogRow = await resolveCatalogTarget(db, cfg, orderNum, args.target);
 
-  const variableLabel = args.variableLabel || variableRow.NAME;
-  const instrumentLabel = args.instrumentLabel || instrument.label;
-
-  const existing = await findExisting(db, cfg, variableRow.ID_VARIABLE);
+  const existing = await findExisting(db, cfg, whereColumn, whereValue);
   if (existing.length > 0 && !args.allowDuplicate) {
     const list = existing.map((r) => `  ID_MAPPING=${r.ID_MAPPING}  ${cfg.targetIdColumn}=${r[cfg.targetIdColumn]}  CONFIDENCE_LEVEL=${r.CONFIDENCE_LEVEL}  NUMBER_CONFIRMATIONS=${r.NUMBER_CONFIRMATIONS}`).join('\n');
     throw new Error(
-      `Variable "${variableRow.NAME}" (ID_VARIABLE=${variableRow.ID_VARIABLE}) already has ${existing.length} ` +
+      `${whereColumn}=${whereValue} already has ${existing.length} ` +
       `row(s) in ${cfg.table}:\n${list}\n` +
       `Pass --update <id_mapping> to change one of these rows' content, --confirm <id_mapping> to add a ` +
       `corroboration without changing content, or --allow-duplicate to add another on purpose.`
@@ -390,10 +436,10 @@ async function doInsert(db, args) {
   }
 
   let targetIdValue;
-  const columns = ['ID_INSTRUMENT', 'INSTRUMENT_LABEL', 'ID_VARIABLE', 'VARIABLE_LABEL',
+  const columns = [...sourceColumns,
     'RECORDED_BEHAVIOR', 'CORRESPONDENCE_JUSTIFICATION', 'CONFIDENCE_LEVEL',
     'NUMBER_CONFIRMATIONS', 'CONFIRMATION_BY', 'NAME_INSTITUTION'];
-  const values = [escNum(instrument.id), esc(instrumentLabel), escNum(variableRow.ID_VARIABLE), esc(variableLabel),
+  const values = [...sourceValues,
     esc(args.behavior), esc(args.justification), esc(args.confidence),
     '1', esc(args.confirmedBy), esc(args.institution)];
 
@@ -413,8 +459,7 @@ async function doInsert(db, args) {
   const sql = `INSERT INTO ${cfg.table} (${columns.join(', ')}) VALUES (${values.join(', ')})`;
 
   console.log(`${args.dryRun ? '[DRY RUN] ' : ''}Resolved:`);
-  console.log(`  Variable:   ID_VARIABLE=${variableRow.ID_VARIABLE}  "${variableRow.NAME}"  (${variableRow.VARIABLE_TYPE}, construct "${variableRow.CONSTRUCT_NAME}")`);
-  console.log(`  Instrument: ID_INSTRUMENT=${instrument.id}  "${instrumentLabel}"`);
+  console.log(`  Source:     ${sourceDescription}`);
   console.log(`  Target:     ${args.target}  ${cfg.catalogTable}.ORDER_NUM=${orderNum}  -> "${catalogRow.NAME}"  (${cfg.targetIdColumn}=${targetIdValue})`);
   if (args.target === 'way') {
     console.log(`  Septenary level (from the way's conceptual row, not asked): ID_SEPTENARY_LEVEL=${values[1]}`);
@@ -427,9 +472,9 @@ async function doInsert(db, args) {
 
   await query(db, sql);
 
-  const check = await query(db, `SELECT COUNT(*) AS CNT FROM ${cfg.table} WHERE ID_VARIABLE = ?`, [variableRow.ID_VARIABLE]);
+  const check = await query(db, `SELECT COUNT(*) AS CNT FROM ${cfg.table} WHERE ${whereColumn} = ?`, [whereValue]);
   if (check[0].CNT === 0) {
-    throw new Error(`INSERT reported no error but the row did not persist (ID_VARIABLE=${variableRow.ID_VARIABLE}).`);
+    throw new Error(`INSERT reported no error but the row did not persist (${whereColumn}=${whereValue}).`);
   }
   console.log(`\nInserted into ${cfg.table}.`);
 }
@@ -486,6 +531,10 @@ async function main() {
     database: requireEnv('GDX_HUMAN_FB_DATABASE'),
     user: requireEnv('GDX_HUMAN_FB_USER'),
     password: requireEnv('GDX_HUMAN_FB_PASSWORD'),
+    // Pinned (not auto-negotiated): harmless against a local Firebird 2.5 target, required
+    // against a Firebird 3+ target that only offers this account Legacy_Auth -- same fix as
+    // _shared/account_gate/check_account_registration.js and the 16.hypotheses.non.fingo scripts.
+    pluginName: Firebird.AUTH_PLUGIN_LEGACY,
     lowercase_keys: false,
     role: null,
     pageSize: 4096,

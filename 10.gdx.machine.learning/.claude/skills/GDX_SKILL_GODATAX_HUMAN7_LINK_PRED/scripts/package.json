@@ -5,6 +5,7 @@
   "description": "GDX_SKILL_GODATAX_HUMAN7_LINK_PRED -- Model 1 (link prediction) over the GDX_HUMAN knowledge graph in Neo4j.",
   "main": "link_prediction.js",
   "dependencies": {
-    "neo4j-driver": "^5.0.0"
+    "neo4j-driver": "^5.0.0",
+    "node-firebird": "^2.16.0"
   }
 }

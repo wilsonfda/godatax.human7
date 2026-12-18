@@ -101,6 +101,9 @@ def validate(data):
         status = study.get("status", "PLANNED")
         if status not in STATUS_VALUES:
             p.add("study.status", f"must be one of {sorted(STATUS_VALUES)}, got {status!r}")
+        id_user_student = study.get("id_user_student")
+        if id_user_student is not None and not isinstance(id_user_student, int):
+            p.add("study.id_user_student", f"must be an integer (GDX_EAD_USERS.ID_USER) or null, got {id_user_student!r}")
 
     instruments = data.get("instruments")
     if not instruments:

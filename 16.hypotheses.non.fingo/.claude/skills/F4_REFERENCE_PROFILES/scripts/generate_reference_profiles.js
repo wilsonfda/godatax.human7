@@ -270,14 +270,16 @@ async function insertNormSource(db, referenceSetId, norm) {
       norm.normPopulation || null, norm.languageOrCulture || null, norm.normUnitKind, norm.transformationNotes]);
 }
 
-async function insertDualRun(db, { studyId, personalRun, populationRun, pairedCount, excludedPersonalOnly, excludedPopulationOnly }) {
+async function insertDualRun(db, { studyId, idUserStudent, personalRun, populationRun, pairedCount, excludedPersonalOnly, excludedPopulationOnly }) {
   const runLabel = `${studyId}_REFPROF_${personalRun.ID_CDI_RUN}x${populationRun.ID_CDI_RUN}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_REFPROF_DUAL_RUN
-      (ID_STUDY, ID_PERSONAL_CDI_RUN, ID_POPULATION_CDI_RUN, RUN_LABEL, PAIRED_PERSON_COUNT, EXCLUDED_PERSONAL_ONLY_COUNT, EXCLUDED_POPULATION_ONLY_COUNT, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (ID_STUDY, ID_USER_STUDENT, ID_PERSONAL_CDI_RUN, ID_POPULATION_CDI_RUN, RUN_LABEL, PAIRED_PERSON_COUNT, EXCLUDED_PERSONAL_ONLY_COUNT, EXCLUDED_POPULATION_ONLY_COUNT, GENERATED_BY)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING ID_DUAL_RUN`,
-    [studyId, personalRun.ID_CDI_RUN, populationRun.ID_CDI_RUN, runLabel, pairedCount, excludedPersonalOnly, excludedPopulationOnly, 'F4_REFERENCE_PROFILES']));
+    // GDX_HNF_REFPROF_DUAL_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, personalRun.ID_CDI_RUN, populationRun.ID_CDI_RUN, runLabel, pairedCount, excludedPersonalOnly, excludedPopulationOnly, 'F4_REFERENCE_PROFILES']));
   return { id: row.ID_DUAL_RUN, runLabel };
 }
 
@@ -394,6 +396,7 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
 
     if (strata.length > 0) {
       // Mode 1: stratum annotation.
@@ -484,7 +487,7 @@ async function main() {
     }
 
     const { id: dualRunId, runLabel } = await insertDualRun(db, {
-      studyId, personalRun, populationRun, pairedCount: paired.length, excludedPersonalOnly, excludedPopulationOnly,
+      studyId, idUserStudent, personalRun, populationRun, pairedCount: paired.length, excludedPersonalOnly, excludedPopulationOnly,
     });
     await insertDualValues(db, dualRunId, paired);
 

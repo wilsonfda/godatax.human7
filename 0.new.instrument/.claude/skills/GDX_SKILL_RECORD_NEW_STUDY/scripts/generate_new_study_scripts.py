@@ -48,6 +48,15 @@ if _result.returncode != 0:
     sys.stderr.write(_result.stderr or _result.stdout)
     sys.exit(_result.returncode)
 
+# On success the gate prints the resolved GDX_EAD_USERS.ID_USER on stdout --
+# used below as a fallback for study.id_user_student (GDX_PSY_STUDY.ID_USER_STUDENT)
+# when the intake didn't already set it (e.g. GDX_SKILL_NEW_STUDY ran its own
+# Step 0 catalog check offline and left id_user_student null).
+try:
+    GATE_USER_ID = int(_result.stdout.strip())
+except (ValueError, AttributeError):
+    GATE_USER_ID = None
+
 
 def load_validator():
     """Import validate_intake.py from the sibling GDX_SKILL_NEW_STUDY skill
@@ -113,13 +122,16 @@ INSTRUMENT_HEADER_EXTRA = """/* study_type = {study_type!r} -> default GDX_PSY_V
 """
 
 
-def gen_study_script(study, source_name):
+def gen_study_script(study, source_name, fallback_user_id=None):
     title = study["title"]
     objective = study.get("objective")
     method = study.get("method")
     start_date = study.get("start_date")
     end_date = study.get("end_date")
     status = study.get("status", "PLANNED")
+    id_user_student = study.get("id_user_student")
+    if id_user_student is None:
+        id_user_student = fallback_user_id
 
     body = f"""EXECUTE BLOCK AS
 DECLARE VARIABLE V_ID_STUDY BIGINT;
@@ -127,8 +139,8 @@ BEGIN
   SELECT ID_STUDY FROM GDX_PSY_STUDY WHERE TITLE = {sql_str(title)} INTO :V_ID_STUDY;
   IF (:V_ID_STUDY IS NULL) THEN
   BEGIN
-    INSERT INTO GDX_PSY_STUDY (TITLE, OBJECTIVE, METHOD, START_DATE, END_DATE, STATUS)
-      VALUES ({sql_str(title)}, {sql_str(objective)}, {sql_str(method)}, {sql_str(start_date)}, {sql_str(end_date)}, {sql_str(status)})
+    INSERT INTO GDX_PSY_STUDY (TITLE, OBJECTIVE, METHOD, START_DATE, END_DATE, STATUS, ID_USER_STUDENT)
+      VALUES ({sql_str(title)}, {sql_str(objective)}, {sql_str(method)}, {sql_str(start_date)}, {sql_str(end_date)}, {sql_str(status)}, {sql_num(id_user_student)})
       RETURNING ID_STUDY INTO :V_ID_STUDY;
   END
 END
@@ -266,8 +278,11 @@ def main():
 
     study_path = os.path.join(out_dir, "01_new_study.sql")
     with open(study_path, "w", encoding="utf-8") as f:
-        f.write(gen_study_script(data["study"], source_name))
+        f.write(gen_study_script(data["study"], source_name, fallback_user_id=GATE_USER_ID))
     print(f"wrote {study_path}")
+    effective_user_id = data["study"].get("id_user_student", GATE_USER_ID) or GATE_USER_ID
+    print(f"GDX_PSY_STUDY.ID_USER_STUDENT = {effective_user_id!r} "
+          f"({'from intake' if data['study'].get('id_user_student') is not None else 'from account gate'})")
 
     for i, instrument in enumerate(data["instruments"], start=1):
         slug = slugify(instrument["name"])

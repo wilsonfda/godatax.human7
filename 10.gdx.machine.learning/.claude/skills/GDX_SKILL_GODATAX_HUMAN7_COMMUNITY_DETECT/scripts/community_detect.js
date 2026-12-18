@@ -8,10 +8,20 @@
  * communities found against the existing septenary-level / chakra / Five-Ways labels --
  * "do variables/instruments naturally group the way the philosophical framework says they
  * should?" No training, no labels used as input; nothing here writes anything back to the
- * graph or to Firebird.
+ * graph.
  *
- * Reads ONLY from Neo4j -- never connects to Firebird. The graph must already have been
- * populated by GDX_SKILL_GODATAX_HUMAN7_BY_SPU for the study passed via --study.
+ * The model itself runs against Neo4j only. The graph must already have been populated by
+ * GDX_SKILL_GODATAX_HUMAN7_BY_SPU for the study passed via --study.
+ *
+ * 2026-12-17 extension -- also writes to local Firebird. In addition to the Markdown report,
+ * every real (non---dry-run) run now also inserts the SAME numbers as structured rows into
+ * GDX_ML_COMMUNITY_RUN / GDX_ML_COMMUNITY / GDX_ML_COMMUNITY_MEMBER (see
+ * 10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql) on the local
+ * GODATAX7HPH.GDB -- the .md report stays the primary human-readable artifact. LOCAL-only
+ * write (GDX_HUMAN_FB_* env vars) -- pushing to the shared web database is
+ * GDX_SKILL_UPDATE_WEB's job, not this skill's. The three tables must already exist -- run
+ * `node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local` once first;
+ * this skill never creates its own schema.
  *
  * Usage:
  *   node community_detect.js --study <slug> [--intake-dir <path>] [--dry-run]
@@ -22,16 +32,114 @@
  *                    instruments/levels/chakras/ways) is shared catalog data, not filtered
  *                    by study -- see SKILL.md.
  *   --intake-dir     override the default new_study_intake/<slug>/ location.
- *   --dry-run        run everything, print the report, write no file.
+ *   --dry-run        run everything, print the report, write no file, no Firebird write.
  *
- * Connection: NEO4J_* environment variables only (see ../.env.example). Never hardcode
- * credentials here.
+ * Connection: NEO4J_* environment variables for the graph; GDX_HUMAN_FB_* for the local
+ * Firebird write described above (see ../.env.example). Never hardcode credentials here.
  */
 
 const fs = require('fs');
 const path = require('path');
 const neo4j = require('neo4j-driver');
+const Firebird = require('node-firebird');
 const { assertAccountRegistered, AccountNotRegisteredError, NoInternetConnectionError, AccountEmailUnknownError } = require('../../../../../_shared/account_gate/check_account_registration');
+
+// --- Local Firebird write (GDX_ML_COMMUNITY_RUN/COMMUNITY/MEMBER) ---
+function fbConnectionOptions() {
+  return {
+    host: requireEnv('GDX_HUMAN_FB_HOST'), port: Number(requireEnv('GDX_HUMAN_FB_PORT')),
+    database: requireEnv('GDX_HUMAN_FB_DATABASE'), user: requireEnv('GDX_HUMAN_FB_USER'), password: requireEnv('GDX_HUMAN_FB_PASSWORD'),
+    lowercase_keys: false, role: null, pageSize: 4096, blobAsText: true,
+  };
+}
+function fbAttach(options) { return new Promise((resolve, reject) => Firebird.attach(options, (err, db) => (err ? reject(err) : resolve(db)))); }
+function fbDetach(db) { return new Promise((resolve) => db.detach(() => resolve())); }
+function fbQuery(db, sql, params) { return new Promise((resolve, reject) => db.query(sql, params || [], (err, result) => (err ? reject(err) : resolve(result)))); }
+function fbStartTx(db) { return new Promise((resolve, reject) => db.transaction(Firebird.ISOLATION_READ_COMMITTED, (err, tr) => (err ? reject(err) : resolve(tr)))); }
+function fbTxQuery(tr, sql, params) { return new Promise((resolve, reject) => tr.query(sql, params || [], (err, result) => (err ? reject(err) : resolve(result)))); }
+function fbCommit(tr) { return new Promise((resolve, reject) => tr.commit((err) => (err ? reject(err) : resolve()))); }
+function fbRollback(tr) { return new Promise((resolve) => tr.rollback(() => resolve())); }
+async function fbInsertReturningId(tr, sql, params, idCol) {
+  const result = await fbTxQuery(tr, sql, params);
+  const row = Array.isArray(result) ? result[0] : result;
+  return row[idCol];
+}
+
+/** Writes this run's communities to local Firebird. A level/instrument/variable name that
+ * doesn't resolve against the local catalog still gets its row, with the ID_* column left
+ * NULL (same discipline as every other mapping table in this project). */
+async function writeCommunityResultsToFirebird({ studyId, studyTitle, args, sourceReportFile, ids, communities, pureCount, spanCount, noLevelCount }) {
+  const db = await fbAttach(fbConnectionOptions());
+  try {
+    const levelCache = new Map(); const instrumentCache = new Map(); const varCache = new Map();
+    const levelIdByName = async (name) => {
+      if (levelCache.has(name)) return levelCache.get(name);
+      const rows = await fbQuery(db, 'SELECT ID_SEPTENARY_LEVEL FROM GDX_PSY_SEPTENARY_LEVEL WHERE NAME = ?', [name]);
+      const id = rows[0] ? rows[0].ID_SEPTENARY_LEVEL : null; levelCache.set(name, id); return id;
+    };
+    const instrumentIdByName = async (name) => {
+      if (instrumentCache.has(name)) return instrumentCache.get(name);
+      const rows = await fbQuery(db, 'SELECT ID_INSTRUMENT FROM GDX_PSY_INSTRUMENT WHERE NAME = ?', [name]);
+      const id = rows[0] ? rows[0].ID_INSTRUMENT : null; instrumentCache.set(name, id); return id;
+    };
+    const variableIdByName = async (name) => {
+      if (varCache.has(name)) return varCache.get(name);
+      const rows = await fbQuery(db, 'SELECT ID_VARIABLE FROM GDX_PSY_VARIABLE WHERE NAME = ?', [name]);
+      const id = rows[0] ? rows[0].ID_VARIABLE : null; varCache.set(name, id); return id;
+    };
+    const studyRows = await fbQuery(db, 'SELECT ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]);
+    const idStudy = studyRows[0] ? studyRows[0].ID_STUDY : null;
+    // GDX_ML_COMMUNITY_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = studyRows[0] ? studyRows[0].ID_USER_STUDENT : null;
+
+    const tr = await fbStartTx(db);
+    try {
+      const idRun = await fbInsertReturningId(tr, `
+        INSERT INTO GDX_ML_COMMUNITY_RUN
+          (ID_STUDY, ID_USER_STUDENT, STUDY_SLUG, STUDY_TITLE, GENERATED_AT, TOTAL_NODE_COUNT, NON_TRIVIAL_COMMUNITY_COUNT,
+           MATCH_COUNT, SPANS_COUNT, NO_LEVEL_COUNT, SOURCE_REPORT_FILE)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        RETURNING ID_RUN`,
+        [idStudy, idUserStudent, args.study, studyTitle, new Date(), ids.length, communities.length, pureCount, spanCount, noLevelCount, sourceReportFile],
+        'ID_RUN');
+
+      for (const c of communities) {
+        const matchType = c.levels.length === 0 ? 'NONE' : c.levels.length === 1 ? 'MATCH' : 'SPANS';
+        const matchedLabels = c.levels.length ? c.levels.join(', ') : null;
+        const idLevel = c.levels.length === 1 ? await levelIdByName(c.levels[0]) : null;
+
+        const idCommunity = await fbInsertReturningId(tr, `
+          INSERT INTO GDX_ML_COMMUNITY (ID_RUN, COMMUNITY_LOCAL_ID, MEMBER_COUNT, LPA_AGREEMENT_PCT, MATCH_TYPE, ID_SEPTENARY_LEVEL, MATCHED_LEVEL_LABELS)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          RETURNING ID_COMMUNITY`,
+          [idRun, c.cid, c.size, c.lpaAgreement * 100, matchType, idLevel, matchedLabels],
+          'ID_COMMUNITY');
+
+        for (const label of c.instruments) {
+          const idInstrument = await instrumentIdByName(label);
+          await fbTxQuery(tr, `
+            INSERT INTO GDX_ML_COMMUNITY_MEMBER (ID_COMMUNITY, MEMBER_TYPE, ID_INSTRUMENT, MEMBER_LABEL)
+            VALUES (?, 'INSTRUMENT', ?, ?)`, [idCommunity, idInstrument, label]);
+        }
+        for (const label of c.variables) {
+          const idVariable = await variableIdByName(label);
+          await fbTxQuery(tr, `
+            INSERT INTO GDX_ML_COMMUNITY_MEMBER (ID_COMMUNITY, MEMBER_TYPE, ID_VARIABLE, MEMBER_LABEL)
+            VALUES (?, 'VARIABLE', ?, ?)`, [idCommunity, idVariable, label]);
+        }
+      }
+
+      await fbCommit(tr);
+      console.log(`Firebird: inserted GDX_ML_COMMUNITY_RUN (ID_RUN=${idRun}) + ${communities.length} communitie(s)/members on local GODATAX7HPH.GDB.`);
+    } catch (err) {
+      await fbRollback(tr);
+      throw err;
+    }
+  } finally {
+    await fbDetach(db);
+  }
+}
 
 const OUT_DIR = path.join(__dirname, '..', '..', '..', '..', 'output'); // .claude/skills/<name>/scripts -> 10.gdx.machine.learning/output
 const GRAPH_NAME = 'gdx-community-detect';
@@ -211,8 +319,20 @@ async function main() {
       fs.mkdirSync(OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(OUT_DIR, fileName), report, 'utf8');
       console.log(`Written: ${path.join(OUT_DIR, fileName)}`);
+
+      try {
+        await writeCommunityResultsToFirebird({
+          studyId, studyTitle, args, sourceReportFile: `output/${fileName}`, ids, communities, pureCount, spanCount, noLevelCount,
+        });
+      } catch (err) {
+        console.error(
+          'WARNING: the .md report above was written, but saving the same results to local Firebird failed: ' +
+          err.message + '\nIf GDX_ML_COMMUNITY_RUN/COMMUNITY/MEMBER do not exist yet, run once: ' +
+          'node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local'
+        );
+      }
     } else {
-      console.log('[DRY RUN] report printed above, no file written.');
+      console.log('[DRY RUN] report printed above, no file written, no Firebird write.');
     }
 
   } finally {

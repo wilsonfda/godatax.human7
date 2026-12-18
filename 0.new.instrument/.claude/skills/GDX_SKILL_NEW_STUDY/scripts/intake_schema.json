@@ -13,7 +13,8 @@
         "method": {"type": ["string", "null"], "maxLength": 1000, "description": "GDX_PSY_STUDY.METHOD"},
         "start_date": {"type": ["string", "null"], "format": "date", "description": "GDX_PSY_STUDY.START_DATE, YYYY-MM-DD"},
         "end_date": {"type": ["string", "null"], "format": "date", "description": "GDX_PSY_STUDY.END_DATE, YYYY-MM-DD"},
-        "status": {"type": "string", "enum": ["PLANNED", "ACTIVE", "COMPLETED", "CANCELLED"], "default": "PLANNED", "description": "GDX_PSY_STUDY.STATUS"}
+        "status": {"type": "string", "enum": ["PLANNED", "ACTIVE", "COMPLETED", "CANCELLED"], "default": "PLANNED", "description": "GDX_PSY_STUDY.STATUS"},
+        "id_user_student": {"type": ["integer", "null"], "description": "GDX_PSY_STUDY.ID_USER_STUDENT -- GDX_EAD_USERS.ID_USER of whoever is running this interview. NEVER asked to the user: GDX_SKILL_NEW_STUDY resolves it itself from the account-registration gate (_shared/account_gate, via check_catalog.js's current_user_id) and writes it here automatically, the same way study_type sets GDX_PSY_VARIABLE.VARIABLE_TYPE without asking per-variable. Only null if the gate could not resolve an id (e.g. offline run) -- GDX_SKILL_RECORD_NEW_STUDY falls back to its own gate call in that case."}
       }
     },
     "instruments": {

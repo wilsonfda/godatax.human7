@@ -188,14 +188,16 @@ function isoForLabel(d) {
   return d.toISOString().replace(/[:.]/g, '-');
 }
 
-async function insertCompareRun(db, { studyId, cdiRun, cdihRun, pairedCount, excludedCdiOnly, excludedCdihOnly }) {
+async function insertCompareRun(db, { studyId, idUserStudent, cdiRun, cdihRun, pairedCount, excludedCdiOnly, excludedCdihOnly }) {
   const runLabel = `${studyId}_CDICOMPARE_${cdiRun.ID_CDI_RUN}x${cdihRun.ID_CDIH_RUN}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_CDI_COMPARE_RUN
-      (ID_STUDY, ID_CDI_RUN, ID_CDIH_RUN, RUN_LABEL, PAIRED_PERSON_COUNT, EXCLUDED_CDI_ONLY_COUNT, EXCLUDED_CDIH_ONLY_COUNT, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (ID_STUDY, ID_USER_STUDENT, ID_CDI_RUN, ID_CDIH_RUN, RUN_LABEL, PAIRED_PERSON_COUNT, EXCLUDED_CDI_ONLY_COUNT, EXCLUDED_CDIH_ONLY_COUNT, GENERATED_BY)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING ID_COMPARE_RUN`,
-    [studyId, cdiRun.ID_CDI_RUN, cdihRun.ID_CDIH_RUN, runLabel, pairedCount, excludedCdiOnly, excludedCdihOnly, 'F4_CURV_DEPTH_KPI_COMPARE_MODEL']));
+    // GDX_HNF_CDI_COMPARE_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, cdiRun.ID_CDI_RUN, cdihRun.ID_CDIH_RUN, runLabel, pairedCount, excludedCdiOnly, excludedCdihOnly, 'F4_CURV_DEPTH_KPI_COMPARE_MODEL']));
   return { id: row.ID_COMPARE_RUN, runLabel };
 }
 
@@ -284,6 +286,7 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
 
     const cdiRun = await resolveCdiRun(db, studyId, studyTitle, args.cdiRunId);
     const cdihRun = await resolveCdihRun(db, studyId, studyTitle, args.cdihRunId);
@@ -311,7 +314,7 @@ async function main() {
     }
 
     const { id: compareRunId, runLabel } = await insertCompareRun(db, {
-      studyId, cdiRun, cdihRun, pairedCount: paired.length, excludedCdiOnly, excludedCdihOnly,
+      studyId, idUserStudent, cdiRun, cdihRun, pairedCount: paired.length, excludedCdiOnly, excludedCdihOnly,
     });
     await insertCompareValues(db, compareRunId, paired);
 

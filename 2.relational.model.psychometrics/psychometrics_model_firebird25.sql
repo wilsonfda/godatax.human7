@@ -58,8 +58,15 @@ CREATE TABLE GDX_PSY_STUDY (
   START_DATE DATE,
   END_DATE DATE,
   STATUS VARCHAR(30) DEFAULT 'PLANNED' NOT NULL,
+  ID_USER_STUDENT BIGINT,
   CONSTRAINT PK_GDX_PSY_STUDY PRIMARY KEY (ID_STUDY)
 );
+-- ID_USER_STUDENT: GDX_EAD_USERS.ID_USER of the account that registered this
+-- study (resolved by _shared/account_gate against firebird.godatax.com). No
+-- FK -- GDX_EAD_USERS lives on a separate database (the shared web Firebird),
+-- never on this one, so a cross-database FK is not possible. NULL for rows
+-- predating this column; see 2.relational.model.psychometrics/artifacts for
+-- the backfill script that set them to the project administrator (ID_USER 3).
 
 CREATE TABLE GDX_PSY_STUDY_PARTICIPANT (
   ID_STUDY BIGINT NOT NULL,

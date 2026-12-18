@@ -534,11 +534,14 @@ async function main() {
   console.log(`Connecting to ${options.host}:${options.port}${options.database} as ${options.user} ...`);
   const db = await connect(options);
   try {
-    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY FROM GDX_PSY_STUDY WHERE TITLE = ?', [studyTitle]);
+    const studyRows = await query(db, 'SELECT FIRST 1 ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE TITLE = ?', [studyTitle]);
     if (studyRows.length === 0) {
       throw new Error(`Study "${studyTitle}" (slug "${args.study}") not found in GDX_PSY_STUDY. Run GDX_SKILL_RECORD_NEW_STUDY first.`);
     }
     const studyId = studyRows[0].ID_STUDY;
+    // GDX_HNF_FEATURE_SPACE_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = studyRows[0].ID_USER_STUDENT;
 
     const personIds = await loadPersons(db, studyId);
     if (personIds.length === 0) {
@@ -697,10 +700,10 @@ async function main() {
     if (!args.dryRun) {
       const row = returningRow(await query(db, `
         INSERT INTO GDX_HNF_FEATURE_SPACE_RUN
-          (ID_STUDY, RUN_LABEL, OBSERVATION_GRAIN, NORMALIZATION_METHOD, FEATURE_COUNT, PERSON_COUNT,
+          (ID_STUDY, ID_USER_STUDENT, RUN_LABEL, OBSERVATION_GRAIN, NORMALIZATION_METHOD, FEATURE_COUNT, PERSON_COUNT,
            SOURCES_USED, INCLUDED_GRAPH_FEATURES, GENERATED_BY, NOTES)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_RUN`,
-        [studyId, runLabel, observationGrain, method, orderedCodes.length, personIds.length,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_RUN`,
+        [studyId, idUserStudent, runLabel, observationGrain, method, orderedCodes.length, personIds.length,
           sourcesUsed, args.includeGraph ? 1 : 0, 'F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE', notesLines.join('\n')]));
       runId = row.ID_RUN;
     }

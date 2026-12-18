@@ -22,16 +22,26 @@
  * environment variables before running any skill (see .env.example here),
  * same as that skill already requires.
  *
+ * The same connection used to check EMAIL also brings back GDX_EAD_USERS.ID_USER
+ * for that row (one round trip, not two) and stores it in
+ * _shared/current_user.js (setCurrentUserId()) -- every skill in this repo
+ * reads "who is running this" from that shared module (getCurrentUserId())
+ * instead of re-querying GDX_EAD_USERS itself. assertAccountRegistered() also
+ * resolves with that same id, for callers that don't need the extra require().
+ *
  * Node-only, by design -- Python/PowerShell entry scripts in this repo
  * shell out to this file (`node check_account_registration.js`) rather than
  * reimplementing the Firebird lookup in a second language. CLI exit codes:
  *   0 registered / 2 not registered / 3 no connection / 4 email unknown / 1 other error.
+ * On exit code 0, the resolved ID_USER is also printed to stdout (and nothing
+ * else), so a shell-out caller in another language can capture it directly.
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Firebird = require('node-firebird');
+const { setCurrentUserId, getCurrentUserId } = require('../current_user');
 
 class AccountNotRegisteredError extends Error {}
 class NoInternetConnectionError extends Error {}
@@ -151,13 +161,16 @@ async function assertAccountRegistered() {
   }
 
   try {
-    const rows = await query(db, 'SELECT FIRST 1 EMAIL FROM GDX_EAD_USERS WHERE UPPER(EMAIL) = UPPER(?)', [email]);
+    const rows = await query(db, 'SELECT FIRST 1 ID_USER, EMAIL FROM GDX_EAD_USERS WHERE UPPER(EMAIL) = UPPER(?)', [email]);
     if (!rows || rows.length === 0) {
       throw new AccountNotRegisteredError(
         `O email "${email}" (conta Claude logada nesta maquina) nao possui cadastro em GDX_EAD_USERS. ` +
         `Faca o registro no portal GoDataX.Com antes de rodar esta skill.`
       );
     }
+    const idUser = rows[0].ID_USER;
+    setCurrentUserId(idUser);
+    return idUser;
   } finally {
     await detach(db);
   }
@@ -165,7 +178,10 @@ async function assertAccountRegistered() {
 
 if (require.main === module) {
   assertAccountRegistered()
-    .then(() => process.exit(0))
+    .then((idUser) => {
+      process.stdout.write(`${idUser}\n`);
+      process.exit(0);
+    })
     .catch((err) => {
       process.stderr.write(`${err.message}\n`);
       if (err instanceof AccountNotRegisteredError) process.exit(2);
@@ -177,6 +193,7 @@ if (require.main === module) {
 
 module.exports = {
   assertAccountRegistered,
+  getCurrentUserId,
   AccountNotRegisteredError,
   NoInternetConnectionError,
   AccountEmailUnknownError,

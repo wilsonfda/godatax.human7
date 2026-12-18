@@ -522,6 +522,9 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    // GDX_HNF_CDIH_REFERENCE_SET and GDX_HNF_CDIH_RUN's FK to GDX_PSY_STUDY is composite
+    // (ID_STUDY, ID_USER_STUDENT) -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
     const latentRun = await resolveLatentRun(db, studyId, studyTitle, args.latentRunId);
     console.log(`Study "${studyTitle}" (ID_STUDY=${studyId}). Evaluated F2 run "${latentRun.RUN_LABEL}" (ID_LATENT_RUN=${latentRun.ID_LATENT_RUN}, METHOD=${latentRun.METHOD}, k=${latentRun.LATENT_DIMENSION_COUNT}).`);
 
@@ -624,10 +627,10 @@ async function main() {
           : referenceType === 'POPULATION_REFERENCE' ? populationMemberIds.length : null;
         const rsRow = returningRow(await query(db, `
           INSERT INTO GDX_HNF_CDIH_REFERENCE_SET
-            (ID_STUDY, ID_LATENT_RUN, REFERENCE_TYPE, ID_SUBJECT, ID_ORIG_REFERENCE_SET, REFERENCE_LABEL,
+            (ID_STUDY, ID_USER_STUDENT, ID_LATENT_RUN, REFERENCE_TYPE, ID_SUBJECT, ID_ORIG_REFERENCE_SET, REFERENCE_LABEL,
              SOURCE_PERSON_COUNT, GENERATED_BY, NOTES)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_REFERENCE_SET`,
-          [studyId, latentRun.ID_LATENT_RUN, referenceType, subjectId, origReferenceSetId, referenceLabel,
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_REFERENCE_SET`,
+          [studyId, idUserStudent, latentRun.ID_LATENT_RUN, referenceType, subjectId, origReferenceSetId, referenceLabel,
             sourcePersonCount, 'F4_CURV_DEPTH_KPI_LATENT_SPACE', referenceBuildNotes.join('\n') || null]));
         referenceSetId = rsRow.ID_REFERENCE_SET;
         for (const [dimId, v] of referenceValuesByDim.entries()) {
@@ -702,9 +705,9 @@ async function main() {
     const runLabel = `${args.study}_CDIH_${weighting}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
     const runRow = returningRow(await query(db, `
       INSERT INTO GDX_HNF_CDIH_RUN
-        (ID_STUDY, ID_LATENT_RUN, ID_REFERENCE_SET, WEIGHTING, RUN_LABEL, DIMENSION_COUNT, PERSON_COUNT, GENERATED_BY, NOTES)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_CDIH_RUN`,
-      [studyId, latentRun.ID_LATENT_RUN, referenceSetId, weighting, runLabel, finalDimensions.length, personIds.length,
+        (ID_STUDY, ID_USER_STUDENT, ID_LATENT_RUN, ID_REFERENCE_SET, WEIGHTING, RUN_LABEL, DIMENSION_COUNT, PERSON_COUNT, GENERATED_BY, NOTES)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_CDIH_RUN`,
+      [studyId, idUserStudent, latentRun.ID_LATENT_RUN, referenceSetId, weighting, runLabel, finalDimensions.length, personIds.length,
         'F4_CURV_DEPTH_KPI_LATENT_SPACE', notesLines]));
     const cdihRunId = runRow.ID_CDIH_RUN;
 

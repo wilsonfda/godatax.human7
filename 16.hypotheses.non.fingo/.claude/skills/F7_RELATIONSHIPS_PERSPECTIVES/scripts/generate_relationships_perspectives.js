@@ -252,15 +252,17 @@ function isoForLabel(d) {
   return d.toISOString().replace(/[:.]/g, '-');
 }
 
-async function insertRelModelRun(db, { studyId, inputFeatureRunId, outcomeLabel, modelKind, predictorCount, interactionCount, fit, note }) {
+async function insertRelModelRun(db, { studyId, idUserStudent, inputFeatureRunId, outcomeLabel, modelKind, predictorCount, interactionCount, fit, note }) {
   const runLabel = `${studyId}_RELMODEL_${modelKind}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_RELMODEL_RUN
-      (ID_STUDY, ID_INPUT_FEATURE_RUN, OUTCOME_LABEL, MODEL_KIND, PREDICTOR_COUNT, INTERACTION_COUNT,
+      (ID_STUDY, ID_USER_STUDENT, ID_INPUT_FEATURE_RUN, OUTCOME_LABEL, MODEL_KIND, PREDICTOR_COUNT, INTERACTION_COUNT,
        PERSON_COUNT, INTERCEPT, RESIDUAL_STD, R_SQUARED, MODEL_SCOPE_NOTE, RUN_LABEL, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING ID_RELMODEL_RUN`,
-    [studyId, inputFeatureRunId, outcomeLabel, modelKind, predictorCount, interactionCount,
+    // GDX_HNF_RELMODEL_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, inputFeatureRunId, outcomeLabel, modelKind, predictorCount, interactionCount,
       fit ? fit.personCount : null, fit ? fit.beta[0] : null, fit ? fit.residualStd : null, fit ? fit.rSquared : null,
       note, runLabel, 'F7_RELATIONSHIPS_PERSPECTIVES']));
   return { id: row.ID_RELMODEL_RUN, runLabel };
@@ -382,6 +384,7 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
     const run = await resolveRun(db, studyId, studyTitle, args.runId);
     console.log(`Study "${studyTitle}" (ID_STUDY=${studyId}). Run "${run.RUN_LABEL}" (ID_RUN=${run.ID_RUN}).`);
 
@@ -494,7 +497,7 @@ async function main() {
 
     for (const r of runsToWrite) {
       const { id: relmodelRunId, runLabel } = await insertRelModelRun(db, {
-        studyId, inputFeatureRunId: run.ID_RUN, outcomeLabel, modelKind: r.modelKind,
+        studyId, idUserStudent, inputFeatureRunId: run.ID_RUN, outcomeLabel, modelKind: r.modelKind,
         predictorCount: r.predictorCount, interactionCount: r.interactionCount, fit: r.fit, note: r.note,
       });
       await insertYFeatures(db, relmodelRunId, [...outcomeFeatureIds]);

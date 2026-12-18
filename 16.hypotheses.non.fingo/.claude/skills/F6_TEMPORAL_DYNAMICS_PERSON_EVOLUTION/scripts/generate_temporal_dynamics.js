@@ -268,14 +268,16 @@ function isoForLabel(d) {
   return d.toISOString().replace(/[:.]/g, '-');
 }
 
-async function insertTrajectoryRun(db, { studyId, subjectId, inputFeatureRunId, referenceSetId, sessionCount, featureCount }) {
+async function insertTrajectoryRun(db, { studyId, idUserStudent, subjectId, inputFeatureRunId, referenceSetId, sessionCount, featureCount }) {
   const runLabel = `${studyId}_TRAJECTORY_SUBJ${subjectId}_${isoForLabel(new Date())}`;
   const row = returningRow(await query(db, `
     INSERT INTO GDX_HNF_TRAJECTORY_RUN
-      (ID_STUDY, ID_SUBJECT, ID_INPUT_FEATURE_RUN, ID_REFERENCE_SET, SESSION_COUNT, FEATURE_COUNT, RUN_LABEL, CAUSAL_CLAIM_MADE, CAUSAL_CAVEAT_NOTE, GENERATED_BY)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      (ID_STUDY, ID_USER_STUDENT, ID_SUBJECT, ID_INPUT_FEATURE_RUN, ID_REFERENCE_SET, SESSION_COUNT, FEATURE_COUNT, RUN_LABEL, CAUSAL_CLAIM_MADE, CAUSAL_CAVEAT_NOTE, GENERATED_BY)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     RETURNING ID_TRAJECTORY_RUN`,
-    [studyId, subjectId, inputFeatureRunId, referenceSetId, sessionCount, featureCount, runLabel, CAUSAL_CAVEAT_NOTE, 'F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION']));
+    // GDX_HNF_TRAJECTORY_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    [studyId, idUserStudent, subjectId, inputFeatureRunId, referenceSetId, sessionCount, featureCount, runLabel, CAUSAL_CAVEAT_NOTE, 'F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION']));
   return { id: row.ID_TRAJECTORY_RUN, runLabel };
 }
 
@@ -375,6 +377,7 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
     const rset = await resolveReferenceSet(db, studyId, studyTitle, args.referenceSetId);
     const subjectId = resolveSubject(rset, args.subject);
 
@@ -404,7 +407,7 @@ async function main() {
     }
 
     const { id: trajectoryRunId, runLabel } = await insertTrajectoryRun(db, {
-      studyId, subjectId, inputFeatureRunId: rset.ID_INPUT_FEATURE_RUN, referenceSetId: rset.ID_REFERENCE_SET,
+      studyId, idUserStudent, subjectId, inputFeatureRunId: rset.ID_INPUT_FEATURE_RUN, referenceSetId: rset.ID_REFERENCE_SET,
       sessionCount: points.length, featureCount: group.featureIds.length,
     });
     await insertTrajectoryRunFeatures(db, trajectoryRunId, group.featureIds);

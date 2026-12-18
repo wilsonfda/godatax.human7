@@ -9,9 +9,9 @@
 --   remote firebird.godatax.com server, had fallen behind -- 37 generators/
 --   48 tables there vs. 55 generators/77 tables here).
 -- Scope: full database structure EXCEPT the GDX_EAD_* module
---   (self-contained: 7 tables, no FK to/from other modules -- confirmed
+--   (self-contained: 8 tables, no FK to/from other modules -- confirmed
 --    by RDB$ catalog inspection, same as before).
--- Excluded tables: GDX_EAD_COURSES, GDX_EAD_LESSONS, GDX_EAD_LESSON_PROGRESS, GDX_EAD_PASSWORD_RESETS, GDX_EAD_PAYMENTS, GDX_EAD_USERS, GDX_EAD_USERS_COURSES
+-- Excluded tables: GDX_EAD_COURSES, GDX_EAD_EMAIL_CONFIRMATIONS, GDX_EAD_LESSONS, GDX_EAD_LESSON_PROGRESS, GDX_EAD_PASSWORD_RESETS, GDX_EAD_PAYMENTS, GDX_EAD_USERS, GDX_EAD_USERS_COURSES
 -- Included tables: 77, generators/sequences: 55, triggers: 55, indexes: 66
 -- ============================================================
 
@@ -811,6 +811,9 @@ CREATE TABLE GDX_PSY_SEPT_LEVEL_PSY_MAP (ID_MAPPING BIGINT NOT NULL,
 CONSTRAINT PK_GDX_PSY_SLPM PRIMARY KEY (ID_MAPPING));
 
 -- GDX_PSY_STUDY
+-- ID_USER_STUDENT: GDX_EAD_USERS.ID_USER of the account that registered this
+-- study (resolved by _shared/account_gate). No FK -- GDX_EAD_USERS is
+-- excluded from this DDL (see header) and lives only on firebird.godatax.com.
 CREATE TABLE GDX_PSY_STUDY (ID_STUDY BIGINT NOT NULL,
         TITLE VARCHAR(200) NOT NULL,
         OBJECTIVE VARCHAR(1000),
@@ -818,6 +821,7 @@ CREATE TABLE GDX_PSY_STUDY (ID_STUDY BIGINT NOT NULL,
         START_DATE DATE,
         END_DATE DATE,
         STATUS VARCHAR(30) DEFAULT 'PLANNED' NOT NULL,
+        ID_USER_STUDENT BIGINT,
 CONSTRAINT PK_GDX_PSY_STUDY PRIMARY KEY (ID_STUDY));
 
 -- GDX_PSY_STUDY_PARTICIPANT

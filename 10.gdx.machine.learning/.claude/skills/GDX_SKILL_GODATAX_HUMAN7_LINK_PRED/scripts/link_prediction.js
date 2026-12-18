@@ -19,10 +19,24 @@
  * the target label and the materialized relationship -- everything else (embeddings,
  * Track B design, Track A's AUCPR-only role, the --dry-run write gate) is identical.
  *
- * Reads ONLY from Neo4j -- never connects to Firebird. The graph must already have been
- * populated by GDX_SKILL_GODATAX_HUMAN7_BY_SPU for the study passed via --study (and, for
- * the virtue suggestions, GDX_VT_VIRTUE/GDX_VT_VARIABLE_VIRTUE_MAP must be in that export's
- * scope -- true since GDX_SKILL_GODATAX_HUMAN7_BY_SPU's 2026-10-15 GDX_VT_* extension).
+ * Reads from Neo4j for the model itself. The graph must already have been populated by
+ * GDX_SKILL_GODATAX_HUMAN7_BY_SPU for the study passed via --study (and, for the virtue
+ * suggestions, GDX_VT_VIRTUE/GDX_VT_VARIABLE_VIRTUE_MAP must be in that export's scope --
+ * true since GDX_SKILL_GODATAX_HUMAN7_BY_SPU's 2026-10-15 GDX_VT_* extension).
+ *
+ * 2026-12-17 extension -- also writes to local Firebird. In addition to the Markdown report,
+ * every real (non---dry-run) run now also inserts the SAME numbers as structured rows into
+ * GDX_ML_LINK_PRED_RUN / GDX_ML_LINK_PRED_TARGET / GDX_ML_LINK_PRED_SUGGESTION (see
+ * 10.gdx.machine.learning/artifacts/ml_results_model_firebird25.sql) on the local
+ * GODATAX7HPH.GDB -- the .md report stays the primary human-readable artifact; these rows make
+ * the same results queryable/joinable against the rest of the relational model. This is a
+ * LOCAL-only write (GDX_HUMAN_FB_* env vars, same convention as every other GDX_HUMAN skill
+ * that writes to Firebird) -- pushing these new tables to the shared web database is
+ * GDX_SKILL_UPDATE_WEB's job, not this skill's (it discovers every local table automatically).
+ * The three tables must already exist -- run
+ * `node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local` once first;
+ * this skill never creates its own schema. --dry-run skips this write exactly like it skips
+ * the graph writes and the .md file.
  *
  * Two-track design (see "Why a custom classifier" below):
  *   Track A -- gds.beta.pipeline.linkPrediction (the full GDS pipeline: FastRP + a
@@ -66,14 +80,135 @@
  *                    meaningless (no positive examples to train on) until a real run has
  *                    happened once.
  *
- * Connection: NEO4J_* environment variables only (see ../.env.example). Never hardcode
- * credentials here. Never connects to Firebird -- this reads the graph, nothing else.
+ * Connection: NEO4J_* environment variables for the graph; GDX_HUMAN_FB_* for the local
+ * Firebird write described above (see ../.env.example). Never hardcode credentials here.
  */
 
 const fs = require('fs');
 const path = require('path');
 const neo4j = require('neo4j-driver');
+const Firebird = require('node-firebird');
 const { assertAccountRegistered, AccountNotRegisteredError, NoInternetConnectionError, AccountEmailUnknownError } = require('../../../../../_shared/account_gate/check_account_registration');
+
+// --- Local Firebird write (GDX_ML_LINK_PRED_RUN/TARGET/SUGGESTION) ---
+function fbConnectionOptions() {
+  return {
+    host: requireEnv('GDX_HUMAN_FB_HOST'), port: Number(requireEnv('GDX_HUMAN_FB_PORT')),
+    database: requireEnv('GDX_HUMAN_FB_DATABASE'), user: requireEnv('GDX_HUMAN_FB_USER'), password: requireEnv('GDX_HUMAN_FB_PASSWORD'),
+    lowercase_keys: false, role: null, pageSize: 4096, blobAsText: true,
+  };
+}
+function fbAttach(options) { return new Promise((resolve, reject) => Firebird.attach(options, (err, db) => (err ? reject(err) : resolve(db)))); }
+function fbDetach(db) { return new Promise((resolve) => db.detach(() => resolve())); }
+function fbQuery(db, sql, params) { return new Promise((resolve, reject) => db.query(sql, params || [], (err, result) => (err ? reject(err) : resolve(result)))); }
+function fbStartTx(db) { return new Promise((resolve, reject) => db.transaction(Firebird.ISOLATION_READ_COMMITTED, (err, tr) => (err ? reject(err) : resolve(tr)))); }
+function fbTxQuery(tr, sql, params) { return new Promise((resolve, reject) => tr.query(sql, params || [], (err, result) => (err ? reject(err) : resolve(result)))); }
+function fbCommit(tr) { return new Promise((resolve, reject) => tr.commit((err) => (err ? reject(err) : resolve()))); }
+function fbRollback(tr) { return new Promise((resolve) => tr.rollback(() => resolve())); }
+async function fbInsertReturningId(tr, sql, params, idCol) {
+  const result = await fbTxQuery(tr, sql, params);
+  const row = Array.isArray(result) ? result[0] : result;
+  return row[idCol];
+}
+
+/** Writes this run's level + virtue results to local Firebird. `resolve` caches lookups
+ * against the local catalog (GDX_PSY_VARIABLE/GDX_PSY_SEPTENARY_LEVEL/GDX_VT_VIRTUE) -- a
+ * name/order that doesn't resolve still gets its row, with the ID_* column left NULL (same
+ * discipline as every other mapping table in this project). */
+async function writeLinkPredResultsToFirebird({ studyId, studyTitle, args, sourceReportFile, varIdList, levelIdList, virtueIdList,
+  positives, negatives, aucpr, predictions, positivesVirtue, negativesVirtue, aucprVirtue, predictionsVirtue, virtueSkipped }) {
+  const db = await fbAttach(fbConnectionOptions());
+  try {
+    const levelCache = new Map(); const virtueCache = new Map(); const varCache = new Map();
+    const levelIdByOrder = async (o) => {
+      if (o == null) return null;
+      if (levelCache.has(o)) return levelCache.get(o);
+      const rows = await fbQuery(db, 'SELECT ID_SEPTENARY_LEVEL FROM GDX_PSY_SEPTENARY_LEVEL WHERE ORDER_NUM = ?', [o]);
+      const id = rows[0] ? rows[0].ID_SEPTENARY_LEVEL : null; levelCache.set(o, id); return id;
+    };
+    const virtueIdByOrder = async (o) => {
+      if (o == null) return null;
+      if (virtueCache.has(o)) return virtueCache.get(o);
+      const rows = await fbQuery(db, 'SELECT ID_VIRTUE FROM GDX_VT_VIRTUE WHERE ORDER_NUM = ?', [o]);
+      const id = rows[0] ? rows[0].ID_VIRTUE : null; virtueCache.set(o, id); return id;
+    };
+    const variableIdByName = async (name) => {
+      if (varCache.has(name)) return varCache.get(name);
+      const rows = await fbQuery(db, 'SELECT ID_VARIABLE FROM GDX_PSY_VARIABLE WHERE NAME = ?', [name]);
+      const id = rows[0] ? rows[0].ID_VARIABLE : null; varCache.set(name, id); return id;
+    };
+    const studyRows = await fbQuery(db, 'SELECT ID_STUDY, ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]);
+    const idStudy = studyRows[0] ? studyRows[0].ID_STUDY : null;
+    // GDX_ML_LINK_PRED_RUN's FK to GDX_PSY_STUDY is composite (ID_STUDY, ID_USER_STUDENT)
+    // -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = studyRows[0] ? studyRows[0].ID_USER_STUDENT : null;
+
+    const tr = await fbStartTx(db);
+    try {
+      const topN = Math.max(1, ...[...predictions, ...(virtueSkipped ? [] : predictionsVirtue)].flatMap((p) => p.top.map((_, i) => i + 1)));
+      const idRun = await fbInsertReturningId(tr, `
+        INSERT INTO GDX_ML_LINK_PRED_RUN
+          (ID_STUDY, ID_USER_STUDENT, STUDY_SLUG, STUDY_TITLE, GENERATED_AT, EMBEDDING_METHOD, EMBEDDING_DIMENSIONS,
+           VARIABLE_NODE_COUNT, LEVEL_NODE_COUNT, VIRTUE_NODE_COUNT, TOP_N, SOURCE_REPORT_FILE)
+        VALUES (?, ?, ?, ?, ?, 'FastRP', ?, ?, ?, ?, ?, ?)
+        RETURNING ID_RUN`,
+        [idStudy, idUserStudent, args.study, studyTitle, new Date(), EMBEDDING_DIM, varIdList.length, levelIdList.length, virtueIdList.length, topN, sourceReportFile],
+        'ID_RUN');
+
+      const idTargetLevel = await fbInsertReturningId(tr, `
+        INSERT INTO GDX_ML_LINK_PRED_TARGET
+          (ID_RUN, TARGET_TYPE, POSITIVE_EXAMPLE_COUNT, NEGATIVE_EXAMPLE_COUNT, AUCPR_TEST, AUCPR_VALIDATION_AVG, UNMAPPED_VARIABLE_COUNT, TRAINED)
+        VALUES (?, 'LEVEL', ?, ?, ?, ?, ?, 1)
+        RETURNING ID_TARGET`,
+        [idRun, positives.length, negatives.length, aucpr?.test ?? null, aucpr?.validation?.avg ?? null, predictions.length],
+        'ID_TARGET');
+      for (const p of predictions) {
+        const idVariable = await variableIdByName(p.variable);
+        for (let i = 0; i < p.top.length; i++) {
+          const t = p.top[i];
+          const idLevel = await levelIdByOrder(t.order);
+          await fbTxQuery(tr, `
+            INSERT INTO GDX_ML_LINK_PRED_SUGGESTION (ID_TARGET, ID_VARIABLE, VARIABLE_LABEL, RANK_NUM, ID_SEPTENARY_LEVEL, CANDIDATE_LABEL, PROBABILITY)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [idTargetLevel, idVariable, p.variable, i + 1, idLevel, `${t.name} (level ${t.order})`, t.probability]);
+        }
+      }
+
+      if (virtueSkipped) {
+        await fbTxQuery(tr, `
+          INSERT INTO GDX_ML_LINK_PRED_TARGET (ID_RUN, TARGET_TYPE, POSITIVE_EXAMPLE_COUNT, NEGATIVE_EXAMPLE_COUNT, UNMAPPED_VARIABLE_COUNT, TRAINED)
+          VALUES (?, 'VIRTUE', 0, 0, 0, 0)`, [idRun]);
+      } else {
+        const idTargetVirtue = await fbInsertReturningId(tr, `
+          INSERT INTO GDX_ML_LINK_PRED_TARGET
+            (ID_RUN, TARGET_TYPE, POSITIVE_EXAMPLE_COUNT, NEGATIVE_EXAMPLE_COUNT, AUCPR_TEST, AUCPR_VALIDATION_AVG, UNMAPPED_VARIABLE_COUNT, TRAINED)
+          VALUES (?, 'VIRTUE', ?, ?, ?, ?, ?, 1)
+          RETURNING ID_TARGET`,
+          [idRun, positivesVirtue.length, negativesVirtue.length, aucprVirtue?.test ?? null, aucprVirtue?.validation?.avg ?? null, predictionsVirtue.length],
+          'ID_TARGET');
+        for (const p of predictionsVirtue) {
+          const idVariable = await variableIdByName(p.variable);
+          for (let i = 0; i < p.top.length; i++) {
+            const t = p.top[i];
+            const idVirtue = await virtueIdByOrder(t.order);
+            await fbTxQuery(tr, `
+              INSERT INTO GDX_ML_LINK_PRED_SUGGESTION (ID_TARGET, ID_VARIABLE, VARIABLE_LABEL, RANK_NUM, ID_VIRTUE, CANDIDATE_LABEL, PROBABILITY)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [idTargetVirtue, idVariable, p.variable, i + 1, idVirtue, `${t.namePt} (${t.nameEn}, #${t.order})`, t.probability]);
+          }
+        }
+      }
+
+      await fbCommit(tr);
+      console.log(`Firebird: inserted GDX_ML_LINK_PRED_RUN (ID_RUN=${idRun}) + targets/suggestions on local GODATAX7HPH.GDB.`);
+    } catch (err) {
+      await fbRollback(tr);
+      throw err;
+    }
+  } finally {
+    await fbDetach(db);
+  }
+}
 
 const OUT_DIR = path.join(__dirname, '..', '..', '..', '..', 'output'); // .claude/skills/<name>/scripts -> 10.gdx.machine.learning/output
 const GRAPH_NAME = 'gdx-link-pred';
@@ -495,8 +630,21 @@ async function main() {
       fs.mkdirSync(OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(OUT_DIR, fileName), report, 'utf8');
       console.log(`Written: ${path.join(OUT_DIR, fileName)}`);
+
+      try {
+        await writeLinkPredResultsToFirebird({
+          studyId, studyTitle, args, sourceReportFile: `output/${fileName}`, varIdList, levelIdList, virtueIdList,
+          positives, negatives, aucpr, predictions, positivesVirtue, negativesVirtue, aucprVirtue, predictionsVirtue, virtueSkipped,
+        });
+      } catch (err) {
+        console.error(
+          'WARNING: the .md report above was written, but saving the same results to local Firebird failed: ' +
+          err.message + '\nIf GDX_ML_LINK_PRED_RUN/TARGET/SUGGESTION do not exist yet, run once: ' +
+          'node 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js --target=local'
+        );
+      }
     } else {
-      console.log('[DRY RUN] report printed above, no file written.');
+      console.log('[DRY RUN] report printed above, no file written, no Firebird write.');
     }
 
   } finally {

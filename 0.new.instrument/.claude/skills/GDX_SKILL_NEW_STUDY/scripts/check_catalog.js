@@ -45,9 +45,13 @@ function query(db, sql) {
 }
 
 async function main() {
-  // account-registration gate -- see _shared/account_gate
+  // account-registration gate -- see _shared/account_gate. Also resolves
+  // GDX_EAD_USERS.ID_USER for the logged-in account, which GDX_SKILL_NEW_STUDY
+  // stamps into intake.json's study.id_user_student (GDX_PSY_STUDY.ID_USER_STUDENT)
+  // without asking the user -- see current_user_id below.
+  let currentUserId;
   try {
-    await assertAccountRegistered();
+    currentUserId = await assertAccountRegistered();
   } catch (err) {
     console.error(err.message);
     process.exit(
@@ -73,6 +77,8 @@ async function main() {
   const db = await connect(options);
   try {
     const report = {};
+
+    report.current_user_id = currentUserId;
 
     report.studies = await query(db,
       'SELECT ID_STUDY, TITLE, STATUS FROM GDX_PSY_STUDY ORDER BY ID_STUDY');
@@ -105,6 +111,8 @@ async function main() {
       console.log(JSON.stringify(report, null, 2));
       return;
     }
+
+    console.log(`current_user_id (GDX_EAD_USERS.ID_USER, for GDX_PSY_STUDY.ID_USER_STUDENT): ${report.current_user_id}`);
 
     console.log(`Studies (${report.studies.length}):`);
     for (const r of report.studies) console.log(`  #${r.ID_STUDY}  ${r.TITLE}  [${r.STATUS}]`);

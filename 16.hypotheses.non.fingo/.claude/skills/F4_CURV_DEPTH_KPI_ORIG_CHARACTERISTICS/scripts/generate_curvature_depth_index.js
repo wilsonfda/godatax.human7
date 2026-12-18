@@ -544,6 +544,9 @@ async function main() {
   const db = await connect(options);
   try {
     const studyId = await resolveStudyId(db, studyTitle, args.study);
+    // GDX_HNF_CDI_REFERENCE_SET and GDX_HNF_CDI_RUN's FK to GDX_PSY_STUDY is composite
+    // (ID_STUDY, ID_USER_STUDENT) -- see _shared/migrations/composite_pk_gdx_psy_study.
+    const idUserStudent = (await query(db, 'SELECT ID_USER_STUDENT FROM GDX_PSY_STUDY WHERE ID_STUDY = ?', [studyId]))[0].ID_USER_STUDENT;
     const evaluatedRun = await resolveZscoreRun(db, studyId, studyTitle, args.runId, 'evaluated run');
     console.log(`Study "${studyTitle}" (ID_STUDY=${studyId}). Evaluated F1 run "${evaluatedRun.RUN_LABEL}" (ID_RUN=${evaluatedRun.ID_RUN}).`);
 
@@ -618,10 +621,10 @@ async function main() {
           : null;
         const rsRow = returningRow(await query(db, `
           INSERT INTO GDX_HNF_CDI_REFERENCE_SET
-            (ID_STUDY, REFERENCE_TYPE, ID_SUBJECT, ID_INPUT_FEATURE_RUN, REFERENCE_LABEL,
+            (ID_STUDY, ID_USER_STUDENT, REFERENCE_TYPE, ID_SUBJECT, ID_INPUT_FEATURE_RUN, REFERENCE_LABEL,
              BASELINE_ESTIMATOR, BASELINE_SESSION_COUNT, SOURCE_PERSON_COUNT, GENERATED_BY, NOTES)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_REFERENCE_SET`,
-          [studyId, referenceType, subjectId,
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_REFERENCE_SET`,
+          [studyId, idUserStudent, referenceType, subjectId,
             referenceType === 'POPULATION_REFERENCE' ? populationRunRow.ID_RUN : evaluatedRun.ID_RUN,
             referenceLabel,
             referenceType === 'PERSONAL_BASELINE' ? args.baselineEstimator : null,
@@ -704,9 +707,9 @@ async function main() {
     const runLabel = `${args.study}_CDI_${weighting}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
     const runRow = returningRow(await query(db, `
       INSERT INTO GDX_HNF_CDI_RUN
-        (ID_STUDY, ID_INPUT_FEATURE_RUN, ID_REFERENCE_SET, WEIGHTING, RUN_LABEL, FEATURE_COUNT, PERSON_COUNT, GENERATED_BY, NOTES)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_CDI_RUN`,
-      [studyId, evaluatedRun.ID_RUN, referenceSetId, weighting, runLabel, finalFeatures.length, personIds.length,
+        (ID_STUDY, ID_USER_STUDENT, ID_INPUT_FEATURE_RUN, ID_REFERENCE_SET, WEIGHTING, RUN_LABEL, FEATURE_COUNT, PERSON_COUNT, GENERATED_BY, NOTES)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID_CDI_RUN`,
+      [studyId, idUserStudent, evaluatedRun.ID_RUN, referenceSetId, weighting, runLabel, finalFeatures.length, personIds.length,
         'F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS', notesLines]));
     const cdiRunId = runRow.ID_CDI_RUN;
 

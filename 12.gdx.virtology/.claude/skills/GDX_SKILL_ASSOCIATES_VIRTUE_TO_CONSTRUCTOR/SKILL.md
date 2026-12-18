@@ -1,6 +1,6 @@
 ---
 name: GDX_SKILL_ASSOCIATES_VIRTUE_TO_CONSTRUCTOR
-description: Interactively associates ONE psychometric or metaphysical variable (GDX_PSY_VARIABLE, any VARIABLE_TYPE, from 2.relational.model.psychometrics) to ONE of the 33 Virtology virtues (GDX_VT_VIRTUE), writing a row to GDX_VT_VARIABLE_VIRTUE_MAP -- asking the user for the recorded behavior, BOTH justification framings (deficit/antidote and strength/already-present), the scale polarity (whether a high score on this variable is desirable or not), the confidence level, and (mandatory) who is confirming it and their institution, never inventing any of them. Also handles confirming an EXISTING association (adds a corroboration, +1 on NUMBER_CONFIRMATIONS, without touching its content) and correcting an existing one's content. Use when the user wants to connect/map/link a specific variable to a Virtology virtue, or confirm/corroborate/correct one that already exists -- one association at a time. The Virtology-specific sibling of GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS (14.metaphysical.measuring.instrument), which does the same thing for Septenary level / Way of Aquinas / Chakra instead.
+description: Interactively associates ONE psychometric or metaphysical variable (GDX_PSY_VARIABLE, any VARIABLE_TYPE, from 2.relational.model.psychometrics) -- OR, alternatively, ONE of the 7 Trivium/Quadrivium liberal arts (GDX_LIBERAL_ART_MAP, 14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql, via --liberal-art) -- to ONE of the 33 Virtology virtues (GDX_VT_VIRTUE), writing a row to GDX_VT_VARIABLE_VIRTUE_MAP -- asking the user for the recorded behavior, BOTH justification framings (deficit/antidote and strength/already-present), the scale polarity (whether a high score on this variable is desirable or not), the confidence level, and (mandatory) who is confirming it and their institution, never inventing any of them. Also handles confirming an EXISTING association (adds a corroboration, +1 on NUMBER_CONFIRMATIONS, without touching its content) and correcting an existing one's content. Use when the user wants to connect/map/link a specific variable to a Virtology virtue, or confirm/corroborate/correct one that already exists -- one association at a time. The Virtology-specific sibling of GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS (14.metaphysical.measuring.instrument), which does the same thing for Septenary level / Way of Aquinas / Chakra instead.
 ---
 
 # GDX_SKILL_ASSOCIATES_VIRTUE_TO_CONSTRUCTOR
@@ -75,6 +75,20 @@ absent for a variable never loaded into the DW yet). It is **mandatory** on
 this table (`NOT NULL`, `UNIQUE`): if the resolved variable has none, the
 script refuses the insert and asks for `--sav-column <text>` explicitly --
 never invents one.
+
+## Step 1b — alternative source: a liberal art instead of a variable
+
+To link one of the **7 Trivium/Quadrivium liberal arts** themselves (Grammar,
+Logic, Rhetoric, Arithmetic, Geometry, Music, Astronomy — `GDX_LIBERAL_ART_MAP`,
+`14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql`) to a
+virtue, instead of a `GDX_PSY_VARIABLE`, use `--liberal-art <1-7>`
+(`GDX_LIBERAL_ART_MAP.ORDER_NUM`) in place of `--variable`/`--variable-id` —
+never both at once, the script rejects that as ambiguous. `ID_VARIABLE` stays
+`NULL` on the written row. Since `SAV_COLUMN` is `NOT NULL`/`UNIQUE` on this
+table and an abstract art has no `DW_DIM_VARIABLE` row to resolve it from, the
+script defaults it to a synthetic `LIBERAL_ART_<n>_<NAME>` placeholder
+(e.g. `LIBERAL_ART_1_GRAMMAR`) unless `--sav-column` overrides it.
+`VARIABLE_LABEL` defaults to `"<art name> (Liberal Art)"`.
 
 ## Step 2 — choose the virtue and confirm the catalog row
 
@@ -167,6 +181,10 @@ database itself would stop a duplicate otherwise):
   other catalog table — only writes to `GDX_VT_VARIABLE_VIRTUE_MAP`.
 - **Never runs DDL.** `GDX_VT_VARIABLE_VIRTUE_MAP`/`GDX_VT_VIRTUE` must
   already exist (`virtology_model_firebird25.sql` applied once, manually).
+  Same for `--liberal-art`, which requires `GDX_LIBERAL_ART_MAP` and its
+  `ID_LIBERAL_ART` column (`artifacts/gdx_liberal_art.sql`) to already exist.
+- **Never allows `--liberal-art` together with `--variable`/`--variable-id`.**
+  A row is scoped by exactly one source; passing both is a startup error.
 - **Never hardcodes Firebird credentials.** Same `.env`/`.env.example`
   pattern as every sibling skill.
 
@@ -187,6 +205,13 @@ node associate_virtue.js --variable-id <id> --virtue <1-33> \
   --confirmed-by "<name>" --institution "<name>" \
   [--confidence HIGH|MEDIUM|LOW|SPECULATIVE] [--sav-column <override>] \
   --dry-run
+
+# liberal art as the source instead of a variable (requires artifacts/gdx_liberal_art.sql applied)
+node associate_virtue.js --liberal-art <1-7> --virtue <1-33> \
+  --behavior "<text>" \
+  --justification-deficit "<text>" --justification-strength "<text>" \
+  --scale-polarity POSITIVE|NEGATIVE \
+  --confirmed-by "<name>" --institution "<name>" --dry-run
 
 # drop --dry-run once confirmed, to actually write the row
 
@@ -217,7 +242,11 @@ node associate_virtue.js --confirm <id_mapping> \
   `SCALE_POLARITY` to `GDX_VT_VARIABLE_VIRTUE_MAP` (already applied); run it
   once against any database created before this column existed.
 - `14.metaphysical.measuring.instrument/.claude/skills/GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS/`
-  — the sibling skill this one mirrors the interactive pattern from.
+  — the sibling skill this one mirrors the interactive pattern from (its
+  `--liberal-art` flag was added at the same time as this skill's own).
+- `14.metaphysical.measuring.instrument/artifacts/gdx_liberal_art.sql` — the
+  DDL for `GDX_LIBERAL_ART_MAP` (the 7 liberal arts) and the `ID_LIBERAL_ART`
+  FK it added to this table. Apply once before using `--liberal-art`.
 - `12.gdx.virtology/.claude/skills/GDX_SKILL_LINK_SUGGESTIONS/` and
   `.../GDX_SKILL_IDENTIFY_VIRTUES/` — the two read-only skills that consume
   `GDX_VT_VARIABLE_VIRTUE_MAP` (deficit and strength framings respectively)
