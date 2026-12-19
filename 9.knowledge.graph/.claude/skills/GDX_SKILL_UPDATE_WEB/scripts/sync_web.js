@@ -67,8 +67,9 @@ function detach(db) {
   return new Promise((resolve) => db.detach(() => resolve()));
 }
 
+// Quoted because some columns are Firebird reserved words (e.g. "VALUE").
 function quoteIdentList(names) {
-  return names.join(', ');
+  return names.map((n) => `"${n}"`).join(', ');
 }
 
 // Raw-signal and fact tables (GDX_CC_ECG_SAMPLE, GDX_CC_RR_INTERVAL,

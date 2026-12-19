@@ -22,6 +22,16 @@
  * NUMBER_CONFIRMATIONS column. The one exception is GDX_PSY_CHAKRA, a fixed
  * 7-row catalog with neither column (see Section 1's own note).
  *
+ * GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS writes exactly these rows, scoped
+ * by EITHER a GDX_PSY_VARIABLE (--variable/--variable-id) OR one of the 7
+ * Trivium/Quadrivium liberal arts (--liberal-art, ID_LIBERAL_ART --
+ * gdx_liberal_art.sql) into GDX_PSY_SEPT_LEVEL_PSY_MAP, GDX_TA_WAY_SEPT_MAP
+ * or GDX_PSY_CHAKRA_VAR_MAP. Sections 1b/2b/3 below report both sources side
+ * by side with a "Source" column (sourceCell()), and the conceptual Section 2
+ * (the original 5 Way<->Level rows) explicitly excludes liberal-art rows
+ * (ID_LIBERAL_ART IS NULL) alongside variable rows (ID_VARIABLE IS NULL), so
+ * a --liberal-art association never silently inflates that 5-row catalog.
+ *
  * 2026-10-15: the Virtology section used to read two hand-written
  * virtue_knowledge.js copies (code, never touching Firebird) instead of a
  * database table -- GDX_SKILL_LINK_SUGGESTIONS and GDX_SKILL_IDENTIFY_VIRTUES
@@ -97,11 +107,17 @@ const SAMPLE_WAY_ROWS = [
   { ORDER_NUM: 5, LATIN_NAME: 'Quinta Via', ENGLISH_NAME: 'Argument from the Governance of the World', LEVEL_ORDER: 6, LEVEL_NAME: 'Buddhic Body', CORRESPONDENCE_JUSTIFICATION: 'Recognizing purpose/design in nature is an act of grasping meaning beyond mechanical description', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 0, CONFIRMATION_BY: null, NAME_INSTITUTION: null },
 ];
 const SAMPLE_CHAKRA_VAR_ROWS = [
-  { ORDER_NUM: 2, SANSKRIT_NAME: 'Svadhisthana', COMMON_NAME: 'Sacral Chakra', INSTRUMENT_LABEL: 'Engagement Scale', VARIABLE_LABEL: 'Vigor -> ENGAGvigor', RECORDED_BEHAVIOR: 'Vital energy invested in an activity', CORRESPONDENCE_JUSTIFICATION: 'Sacral chakra governs vital/creative energy, matching Vigor', CONFIDENCE_LEVEL: 'MEDIUM', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'João Pereira', NAME_INSTITUTION: 'Instituto Militar de Engenharia' },
+  { ORDER_NUM: 2, SANSKRIT_NAME: 'Svadhisthana', COMMON_NAME: 'Sacral Chakra', INSTRUMENT_LABEL: 'Engagement Scale', VARIABLE_LABEL: 'Vigor -> ENGAGvigor', ID_LIBERAL_ART: null, LIBERAL_ART_NAME: null, LIBERAL_ART_GROUP: null, RECORDED_BEHAVIOR: 'Vital energy invested in an activity', CORRESPONDENCE_JUSTIFICATION: 'Sacral chakra governs vital/creative energy, matching Vigor', CONFIDENCE_LEVEL: 'MEDIUM', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'João Pereira', NAME_INSTITUTION: 'Instituto Militar de Engenharia' },
+  { ORDER_NUM: 6, SANSKRIT_NAME: 'Ajna', COMMON_NAME: 'Third Eye Chakra', INSTRUMENT_LABEL: 'Liberal Arts (Trivium/Quadrivium)', VARIABLE_LABEL: 'Geometry (Liberal Art)', ID_LIBERAL_ART: 5, LIBERAL_ART_NAME: 'Geometry', LIBERAL_ART_GROUP: 'QUADRIVIUM', RECORDED_BEHAVIOR: 'Perceiving ideal/abstract spatial form behind concrete figures', CORRESPONDENCE_JUSTIFICATION: 'Ajna governs insight/intuitive perception, matching Geometry\'s grasp of ideal form', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Paulo Nascimento', NAME_INSTITUTION: 'Instituto Militar de Engenharia' },
+];
+const SAMPLE_WAY_VAR_ROWS = [
+  { ORDER_NUM: 5, LATIN_NAME: 'Quinta Via', ENGLISH_NAME: 'Argument from the Governance of the World', LEVEL_ORDER: 6, LEVEL_NAME: 'Buddhic Body', INSTRUMENT_LABEL: 'OT-7 Purpose Orientation', VARIABLE_LABEL: 'Teleological Reasoning -> OT7_teleo', ID_LIBERAL_ART: null, LIBERAL_ART_NAME: null, LIBERAL_ART_GROUP: null, RECORDED_BEHAVIOR: 'Attributing purpose/design to natural processes', CORRESPONDENCE_JUSTIFICATION: 'Direct operationalization of the Fifth Way\'s argument from governance/design', CONFIDENCE_LEVEL: 'MEDIUM', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Rita Fonseca', NAME_INSTITUTION: 'Escola de Comando e Estado-Maior do Exército' },
+  { ORDER_NUM: 2, LATIN_NAME: 'Secunda Via', ENGLISH_NAME: 'Argument from Efficient Cause', LEVEL_ORDER: 4, LEVEL_NAME: 'Lower Mental Body', INSTRUMENT_LABEL: 'Liberal Arts (Trivium/Quadrivium)', VARIABLE_LABEL: 'Logic (Liberal Art)', ID_LIBERAL_ART: 2, LIBERAL_ART_NAME: 'Logic', LIBERAL_ART_GROUP: 'TRIVIUM', RECORDED_BEHAVIOR: 'Tracing a chain of causes to a first, uncaused cause', CORRESPONDENCE_JUSTIFICATION: 'Logic is the discipline of valid inference from cause to effect, matching the Second Way\'s causal-chain reasoning', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 0, CONFIRMATION_BY: null, NAME_INSTITUTION: null },
 ];
 const SAMPLE_PSY_SEPT_ROWS = [
-  { LEVEL_ORDER: 2, LEVEL_NAME: 'Vital/Etheric Body', INSTRUMENT_LABEL: 'Engagement Scale', VARIABLE_LABEL: 'Vigor -> ENGAGvigor', SAV_COLUMN: 'ENGAGvigor', RECORDED_BEHAVIOR: 'Disposition, energy, willingness to invest effort in studying', CORRESPONDENCE_JUSTIFICATION: 'Vigor is by definition vital energy applied to an activity -- a direct mapping', CONFIDENCE_LEVEL: 'HIGH', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Ana Souza', NAME_INSTITUTION: 'Academia Militar das Agulhas Negras' },
-  { LEVEL_ORDER: 7, LEVEL_NAME: 'Atmic Body/Spirit', INSTRUMENT_LABEL: 'Block an1-an11 (undocumented, hypothesis)', VARIABLE_LABEL: 'Personal Fulfillment -> RealizPess', SAV_COLUMN: 'RealizPess', RECORDED_BEHAVIOR: 'Sense of ultimate fulfillment, purpose achieved', CORRESPONDENCE_JUSTIFICATION: 'The name and semantics suggest the highest level of meaning, beyond the abstract mind', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 0, CONFIRMATION_BY: null, NAME_INSTITUTION: null },
+  { LEVEL_ORDER: 2, LEVEL_NAME: 'Vital/Etheric Body', INSTRUMENT_LABEL: 'Engagement Scale', VARIABLE_LABEL: 'Vigor -> ENGAGvigor', ID_LIBERAL_ART: null, LIBERAL_ART_NAME: null, LIBERAL_ART_GROUP: null, SAV_COLUMN: 'ENGAGvigor', VARIABLE_TYPE: 'PSYCHOMETRIC', RECORDED_BEHAVIOR: 'Disposition, energy, willingness to invest effort in studying', CORRESPONDENCE_JUSTIFICATION: 'Vigor is by definition vital energy applied to an activity -- a direct mapping', CONFIDENCE_LEVEL: 'HIGH', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Ana Souza', NAME_INSTITUTION: 'Academia Militar das Agulhas Negras' },
+  { LEVEL_ORDER: 7, LEVEL_NAME: 'Atmic Body/Spirit', INSTRUMENT_LABEL: 'Block an1-an11 (undocumented, hypothesis)', VARIABLE_LABEL: 'Personal Fulfillment -> RealizPess', ID_LIBERAL_ART: null, LIBERAL_ART_NAME: null, LIBERAL_ART_GROUP: null, SAV_COLUMN: 'RealizPess', VARIABLE_TYPE: 'PSYCHOMETRIC', RECORDED_BEHAVIOR: 'Sense of ultimate fulfillment, purpose achieved', CORRESPONDENCE_JUSTIFICATION: 'The name and semantics suggest the highest level of meaning, beyond the abstract mind', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 0, CONFIRMATION_BY: null, NAME_INSTITUTION: null },
+  { LEVEL_ORDER: 3, LEVEL_NAME: 'Astral/Emotional Body', INSTRUMENT_LABEL: 'Liberal Arts (Trivium/Quadrivium)', VARIABLE_LABEL: 'Rhetoric (Liberal Art)', ID_LIBERAL_ART: 3, LIBERAL_ART_NAME: 'Rhetoric', LIBERAL_ART_GROUP: 'TRIVIUM', SAV_COLUMN: null, VARIABLE_TYPE: null, RECORDED_BEHAVIOR: 'Persuading/moving an audience through emotionally resonant argument', CORRESPONDENCE_JUSTIFICATION: 'Rhetoric works on desire/emotion, matching the Astral/Emotional Body\'s domain', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Diego Araújo', NAME_INSTITUTION: 'Pontifícia Universidade Católica' },
 ];
 const SAMPLE_VIRTUE_ROWS = [
   { SAV_COLUMN: 'ENGAGvigor', RECORDED_BEHAVIOR: 'Disposition and energy to invest effort in studying', JUSTIFICATION_DEFICIT: 'Low vigor is depletion of sustained energy -- Perseverance is the practice of maintaining effort despite wear, a direct antidote for the drop in disposition', JUSTIFICATION_STRENGTH: 'High vigor is sustained energy already in action -- a sign that Perseverance, the practice of maintaining effort despite wear, is already a resource present in this population', CONFIDENCE_LEVEL: 'SPECULATIVE', NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: 'Carlos Lima', NAME_INSTITUTION: 'Universidade Federal Fluminense', VIRTUE_NAME_PT: 'Perseverança', VIRTUE_NAME_EN: 'Perseverance', VIRTUE_ORDER_NUM: 10 },
@@ -135,10 +151,14 @@ async function fetchChakraLinks(fbDb) {
 }
 
 async function fetchFiveWaysLinks(fbDb) {
-  // Conceptual Way<->Level rows only (the original 5, ID_VARIABLE IS NULL).
-  // Rows where a concrete instrument/variable was also attached live in
+  // Conceptual Way<->Level rows only (the original 5, with NEITHER a
+  // variable NOR a liberal art attached). Rows where a concrete variable
+  // OR a liberal art (GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS' --variable/
+  // --variable-id or --liberal-art) was attached live in
   // fetchFiveWaysVariableLinks instead (see GDX_SKILL_RECORD_NEW_STUDY-independent
-  // ot7_way_map_dml_firebird25.sql, 14.metaphysical.measuring.instrument).
+  // ot7_way_map_dml_firebird25.sql, 14.metaphysical.measuring.instrument). A
+  // liberal-art-sourced row also has ID_VARIABLE IS NULL, so ID_LIBERAL_ART
+  // must be checked too or it would silently pollute this conceptual section.
   const rows = await fbQuery(fbDb, `
     SELECT W.ORDER_NUM AS ORDER_NUM, W.LATIN_NAME AS LATIN_NAME, W.ENGLISH_NAME AS ENGLISH_NAME,
            L.ORDER_NUM AS LEVEL_ORDER, L.NAME AS LEVEL_NAME,
@@ -148,51 +168,69 @@ async function fetchFiveWaysLinks(fbDb) {
     FROM GDX_TA_WAY_SEPT_MAP M
     JOIN GDX_TA_WAY W ON W.ID_WAY = M.ID_WAY
     JOIN GDX_PSY_SEPTENARY_LEVEL L ON L.ID_SEPTENARY_LEVEL = M.ID_SEPTENARY_LEVEL
-    WHERE M.ID_VARIABLE IS NULL
+    WHERE M.ID_VARIABLE IS NULL AND M.ID_LIBERAL_ART IS NULL
     ORDER BY W.ORDER_NUM`);
   return rows;
 }
 
 async function fetchFiveWaysVariableLinks(fbDb) {
-  // Concrete instrument/variable rows attached to GDX_TA_WAY_SEPT_MAP
-  // (metaphysical_variable_way_map_firebird25.sql extension) -- e.g. OT-7.
+  // Concrete rows attached to GDX_TA_WAY_SEPT_MAP by
+  // GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS -- either a psychometric/
+  // metaphysical variable (metaphysical_variable_way_map_firebird25.sql
+  // extension, e.g. OT-7) OR one of the 7 liberal arts (--liberal-art,
+  // gdx_liberal_art.sql's ID_LIBERAL_ART extension). Both sources write
+  // VARIABLE_LABEL/INSTRUMENT_LABEL, so they are reported in one table with
+  // a Source column rather than two separate ones.
   const rows = await fbQuery(fbDb, `
     SELECT W.ORDER_NUM AS ORDER_NUM, W.LATIN_NAME AS LATIN_NAME, W.ENGLISH_NAME AS ENGLISH_NAME,
            L.ORDER_NUM AS LEVEL_ORDER, L.NAME AS LEVEL_NAME,
            M.INSTRUMENT_LABEL AS INSTRUMENT_LABEL, M.VARIABLE_LABEL AS VARIABLE_LABEL,
+           M.ID_LIBERAL_ART AS ID_LIBERAL_ART, LAM.NAME AS LIBERAL_ART_NAME, LAM.GROUP_NAME AS LIBERAL_ART_GROUP,
            M.RECORDED_BEHAVIOR AS RECORDED_BEHAVIOR, M.CORRESPONDENCE_JUSTIFICATION AS CORRESPONDENCE_JUSTIFICATION,
            M.CONFIDENCE_LEVEL AS CONFIDENCE_LEVEL, M.NUMBER_CONFIRMATIONS AS NUMBER_CONFIRMATIONS,
            M.CONFIRMATION_BY AS CONFIRMATION_BY, M.NAME_INSTITUTION AS NAME_INSTITUTION
     FROM GDX_TA_WAY_SEPT_MAP M
     JOIN GDX_TA_WAY W ON W.ID_WAY = M.ID_WAY
     JOIN GDX_PSY_SEPTENARY_LEVEL L ON L.ID_SEPTENARY_LEVEL = M.ID_SEPTENARY_LEVEL
-    WHERE M.ID_VARIABLE IS NOT NULL
+    LEFT JOIN GDX_LIBERAL_ART_MAP LAM ON LAM.ID_MAPPING = M.ID_LIBERAL_ART
+    WHERE M.ID_VARIABLE IS NOT NULL OR M.ID_LIBERAL_ART IS NOT NULL
     ORDER BY W.ORDER_NUM, M.ID_MAPPING`);
   return rows;
 }
 
 async function fetchChakraVarLinks(fbDb) {
-  // Concrete instrument/variable rows linking a Kundalini Chakra to a
-  // psychometric/metaphysical variable (metaphysical_variable_chakra_map_firebird25.sql).
-  // Distinct from fetchChakraLinks: that one is the conceptual
-  // chakra<->septenary-level table (GDX_PSY_CHAKRA), which has no
+  // Concrete rows linking a Kundalini Chakra to a psychometric/metaphysical
+  // variable OR one of the 7 liberal arts (metaphysical_variable_chakra_map_firebird25.sql
+  // + gdx_liberal_art.sql's ID_LIBERAL_ART extension, both written by
+  // GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS via --variable/--variable-id or
+  // --liberal-art). Distinct from fetchChakraLinks: that one is the
+  // conceptual chakra<->septenary-level table (GDX_PSY_CHAKRA), which has no
   // NUMBER_CONFIRMATIONS column; this one does.
   const rows = await fbQuery(fbDb, `
     SELECT C.ORDER_NUM AS ORDER_NUM, C.SANSKRIT_NAME AS SANSKRIT_NAME, C.COMMON_NAME AS COMMON_NAME,
            M.INSTRUMENT_LABEL AS INSTRUMENT_LABEL, M.VARIABLE_LABEL AS VARIABLE_LABEL,
+           M.ID_LIBERAL_ART AS ID_LIBERAL_ART, LAM.NAME AS LIBERAL_ART_NAME, LAM.GROUP_NAME AS LIBERAL_ART_GROUP,
            M.RECORDED_BEHAVIOR AS RECORDED_BEHAVIOR, M.CORRESPONDENCE_JUSTIFICATION AS CORRESPONDENCE_JUSTIFICATION,
            M.CONFIDENCE_LEVEL AS CONFIDENCE_LEVEL, M.NUMBER_CONFIRMATIONS AS NUMBER_CONFIRMATIONS,
            M.CONFIRMATION_BY AS CONFIRMATION_BY, M.NAME_INSTITUTION AS NAME_INSTITUTION
     FROM GDX_PSY_CHAKRA_VAR_MAP M
     JOIN GDX_PSY_CHAKRA C ON C.ID_CHAKRA = M.ID_CHAKRA
+    LEFT JOIN GDX_LIBERAL_ART_MAP LAM ON LAM.ID_MAPPING = M.ID_LIBERAL_ART
     ORDER BY C.ORDER_NUM, M.ID_MAPPING`);
   return rows;
 }
 
 async function fetchPsySeptenaryLinks(fbDb) {
+  // Rows sourced from a psychometric/metaphysical variable OR a liberal art
+  // (same --variable/--variable-id vs. --liberal-art distinction as the Way
+  // and Chakra fetches above). ID_VARIABLE is NULL for a liberal-art row, so
+  // the SAV_COLUMN/VARIABLE_TYPE lookup below correctly comes back NULL for
+  // those -- the report builder uses ID_LIBERAL_ART to label them instead of
+  // misreporting them as "not yet reconciled with the catalog".
   const rows = await fbQuery(fbDb, `
     SELECT L.ORDER_NUM AS LEVEL_ORDER, L.NAME AS LEVEL_NAME,
            M.INSTRUMENT_LABEL AS INSTRUMENT_LABEL, M.VARIABLE_LABEL AS VARIABLE_LABEL,
+           M.ID_LIBERAL_ART AS ID_LIBERAL_ART, LAM.NAME AS LIBERAL_ART_NAME, LAM.GROUP_NAME AS LIBERAL_ART_GROUP,
            DV.SAV_COLUMN AS SAV_COLUMN, V.VARIABLE_TYPE AS VARIABLE_TYPE,
            M.RECORDED_BEHAVIOR AS RECORDED_BEHAVIOR, M.CORRESPONDENCE_JUSTIFICATION AS CORRESPONDENCE_JUSTIFICATION,
            M.CONFIDENCE_LEVEL AS CONFIDENCE_LEVEL, M.NUMBER_CONFIRMATIONS AS NUMBER_CONFIRMATIONS,
@@ -201,6 +239,7 @@ async function fetchPsySeptenaryLinks(fbDb) {
     JOIN GDX_PSY_SEPTENARY_LEVEL L ON L.ID_SEPTENARY_LEVEL = M.ID_SEPTENARY_LEVEL
     LEFT JOIN DW_DIM_VARIABLE DV ON DV.ID_VARIABLE = M.ID_VARIABLE
     LEFT JOIN GDX_PSY_VARIABLE V ON V.ID_VARIABLE = M.ID_VARIABLE
+    LEFT JOIN GDX_LIBERAL_ART_MAP LAM ON LAM.ID_MAPPING = M.ID_LIBERAL_ART
     ORDER BY L.ORDER_NUM, M.ID_MAPPING`);
   return rows;
 }
@@ -228,6 +267,17 @@ function confirmedByCell(r) {
 
 function institutionCell(r) {
   return r.CONFIRMATION_BY ? (r.NAME_INSTITUTION || '—') : '—';
+}
+
+/** Every row in sections 1b/2b/3 is written by GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS
+ * from exactly one of two sources -- a GDX_PSY_VARIABLE (--variable/--variable-id)
+ * or one of the 7 Trivium/Quadrivium liberal arts (--liberal-art, ID_LIBERAL_ART).
+ * This cell makes that source explicit instead of leaving it to be inferred
+ * from the VARIABLE_LABEL text. */
+function sourceCell(r) {
+  return r.ID_LIBERAL_ART
+    ? `Liberal Art: ${r.LIBERAL_ART_NAME || '?'} (${r.LIBERAL_ART_GROUP || '?'})`
+    : 'Variable';
 }
 
 function buildReport({ chakraRows, chakraVarRows, wayRows, wayVarRows, psyRows, virtueRows, sample, detail, host, timestamp }) {
@@ -261,23 +311,24 @@ function buildReport({ chakraRows, chakraVarRows, wayRows, wayVarRows, psyRows, 
   }
   lines.push('');
 
-  // Section 1b: Metaphysical Variables <-> Chakras (GDX_PSY_CHAKRA_VAR_MAP)
+  // Section 1b: Metaphysical Variables & Liberal Arts <-> Chakras (GDX_PSY_CHAKRA_VAR_MAP)
   if (chakraVarRows.length > 0) {
-    lines.push('## 1b. Metaphysical Variables ↔ Kundalini Chakras');
+    const chakraLibArtCount = chakraVarRows.filter((r) => r.ID_LIBERAL_ART).length;
+    lines.push('## 1b. Variables & Liberal Arts ↔ Kundalini Chakras');
     lines.push('');
-    lines.push(`Source: \`GDX_PSY_CHAKRA_VAR_MAP\` (14.metaphysical.measuring.instrument/metaphysical_variable_chakra_map_firebird25.sql) — **DATABASE**, ${chakraVarRows.length} concrete instrument/variable↔chakra correspondence(s).`);
+    lines.push(`Source: \`GDX_PSY_CHAKRA_VAR_MAP\` (14.metaphysical.measuring.instrument/metaphysical_variable_chakra_map_firebird25.sql, extended by \`gdx_liberal_art.sql\`'s \`ID_LIBERAL_ART\`) — **DATABASE**, ${chakraVarRows.length} concrete correspondence(s), written one at a time by \`GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS\`${chakraLibArtCount > 0 ? ` (${chakraLibArtCount} sourced from a liberal art via \`--liberal-art\`, ${chakraVarRows.length - chakraLibArtCount} from a \`GDX_PSY_VARIABLE\` via \`--variable\`/\`--variable-id\`)` : ''}.`);
     lines.push('');
     if (detail) {
-      lines.push('| Chakra | Instrument | Variable | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
-      lines.push('|---|---|---|---|---|---|---|---|---|');
+      lines.push('| Chakra | Source | Instrument | Variable | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
+      lines.push('|---|---|---|---|---|---|---|---|---|---|');
       for (const r of chakraVarRows) {
-        lines.push(`| ${r.SANSKRIT_NAME} (${r.COMMON_NAME}) | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+        lines.push(`| ${r.SANSKRIT_NAME} (${r.COMMON_NAME}) | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
       }
     } else {
-      lines.push('| Chakra | Instrument | Variable | What it measures | Confidence | Confirmations | Justification |');
-      lines.push('|---|---|---|---|---|---|---|');
+      lines.push('| Chakra | Source | Instrument | Variable | What it measures | Confidence | Confirmations | Justification |');
+      lines.push('|---|---|---|---|---|---|---|---|');
       for (const r of chakraVarRows) {
-        lines.push(`| ${r.SANSKRIT_NAME} (${r.COMMON_NAME}) | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+        lines.push(`| ${r.SANSKRIT_NAME} (${r.COMMON_NAME}) | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
       }
     }
     lines.push('');
@@ -311,23 +362,24 @@ function buildReport({ chakraRows, chakraVarRows, wayRows, wayVarRows, psyRows, 
   lines.push(`Confidence distribution: HIGH=${wayConf.HIGH}, MEDIUM=${wayConf.MEDIUM}, LOW=${wayConf.LOW}, SPECULATIVE=${wayConf.SPECULATIVE}. Confirmations total: ${sumConfirmations(wayRows)} (sum of \`NUMBER_CONFIRMATIONS\` across ${wayRows.length} row(s)).`);
   lines.push('');
 
-  // Section 2b: Five Ways <-> concrete metaphysical instrument/variable rows
+  // Section 2b: Five Ways <-> concrete variable/liberal-art rows
   if (wayVarRows.length > 0) {
-    lines.push('## 2b. Metaphysical Variables ↔ The Five Ways (Aquinas)');
+    const wayLibArtCount = wayVarRows.filter((r) => r.ID_LIBERAL_ART).length;
+    lines.push('## 2b. Variables & Liberal Arts ↔ The Five Ways (Aquinas)');
     lines.push('');
-    lines.push(`Source: \`GDX_TA_WAY_SEPT_MAP\` (same table as Section 2, extended by \`metaphysical_variable_way_map_firebird25.sql\`) — **DATABASE**, ${wayVarRows.length} concrete instrument/variable↔way correspondence(s), in addition to Section 2's 5 conceptual rows.`);
+    lines.push(`Source: \`GDX_TA_WAY_SEPT_MAP\` (same table as Section 2, extended by \`metaphysical_variable_way_map_firebird25.sql\` and \`gdx_liberal_art.sql\`'s \`ID_LIBERAL_ART\`) — **DATABASE**, ${wayVarRows.length} concrete correspondence(s), in addition to Section 2's 5 conceptual rows, written one at a time by \`GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS\`${wayLibArtCount > 0 ? ` (${wayLibArtCount} sourced from a liberal art via \`--liberal-art\`, ${wayVarRows.length - wayLibArtCount} from a \`GDX_PSY_VARIABLE\` via \`--variable\`/\`--variable-id\`)` : ''}.`);
     lines.push('');
     if (detail) {
-      lines.push('| Way | Septenary Level | Instrument | Variable | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
-      lines.push('|---|---|---|---|---|---|---|---|---|---|');
+      lines.push('| Way | Septenary Level | Source | Instrument | Variable | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
+      lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
       for (const r of wayVarRows) {
-        lines.push(`| ${r.ORDER_NUM}. ${r.LATIN_NAME} (${r.ENGLISH_NAME}) | #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+        lines.push(`| ${r.ORDER_NUM}. ${r.LATIN_NAME} (${r.ENGLISH_NAME}) | #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
       }
     } else {
-      lines.push('| Way | Septenary Level | Instrument | Variable | What it measures | Confidence | Confirmations | Justification |');
-      lines.push('|---|---|---|---|---|---|---|---|');
+      lines.push('| Way | Septenary Level | Source | Instrument | Variable | What it measures | Confidence | Confirmations | Justification |');
+      lines.push('|---|---|---|---|---|---|---|---|---|');
       for (const r of wayVarRows) {
-        lines.push(`| ${r.ORDER_NUM}. ${r.LATIN_NAME} (${r.ENGLISH_NAME}) | #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+        lines.push(`| ${r.ORDER_NUM}. ${r.LATIN_NAME} (${r.ENGLISH_NAME}) | #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${(r.VARIABLE_LABEL || '').trim()} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
       }
     }
     lines.push('');
@@ -335,28 +387,29 @@ function buildReport({ chakraRows, chakraVarRows, wayRows, wayVarRows, psyRows, 
     lines.push('');
   }
 
-  // Section 3: Psychometrics <-> Septenary
-  lines.push('## 3. Psychometric Variables ↔ Septenary Constitution');
+  // Section 3: Psychometrics & Liberal Arts <-> Septenary
+  const sepLibArtCount = psyRows.filter((r) => r.ID_LIBERAL_ART).length;
+  lines.push('## 3. Variables & Liberal Arts ↔ Septenary Constitution');
   lines.push('');
-  lines.push(`Source: \`GDX_PSY_SEPT_LEVEL_PSY_MAP\` (3.septenary.constitution) × \`GDX_PSY_SEPTENARY_LEVEL\`, cross-referenced with \`DW_DIM_VARIABLE\` (7.multidimensional.database) just to bring in the real \`SAV_COLUMN\` — **DATABASE**, ${psyRows.length} cataloged correspondences.`);
+  lines.push(`Source: \`GDX_PSY_SEPT_LEVEL_PSY_MAP\` (3.septenary.constitution) × \`GDX_PSY_SEPTENARY_LEVEL\`, cross-referenced with \`DW_DIM_VARIABLE\` (7.multidimensional.database) for the real \`SAV_COLUMN\` and with \`GDX_LIBERAL_ART_MAP\` (\`gdx_liberal_art.sql\`'s \`ID_LIBERAL_ART\`) for liberal-art-sourced rows — **DATABASE**, ${psyRows.length} cataloged correspondences${sepLibArtCount > 0 ? ` (${sepLibArtCount} sourced from a liberal art via \`--liberal-art\`)` : ''}.`);
   lines.push('');
+  const savCell = (r) => {
+    if (r.SAV_COLUMN) return `\`${r.SAV_COLUMN}\``;
+    if (r.ID_LIBERAL_ART) return '— (Liberal Art, no .sav)';
+    if (r.VARIABLE_TYPE === 'METAPHYSICS') return '— (metaphysical instrument, no .sav)';
+    return '— (not yet reconciled with the catalog)';
+  };
   if (detail) {
-    lines.push('| Septenary Level | Instrument | Variable (.sav) | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
-    lines.push('|---|---|---|---|---|---|---|---|---|');
+    lines.push('| Septenary Level | Source | Instrument | Variable (.sav) | What it measures | Confidence | Confirmations | Confirmed By | Institution | Justification |');
+    lines.push('|---|---|---|---|---|---|---|---|---|---|');
     for (const r of psyRows) {
-      const sav = r.SAV_COLUMN
-        ? `\`${r.SAV_COLUMN}\``
-        : (r.VARIABLE_TYPE === 'METAPHYSICS' ? '— (metaphysical instrument, no .sav)' : '— (not yet reconciled with the catalog)');
-      lines.push(`| #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${sav} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+      lines.push(`| #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${savCell(r)} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${confirmedByCell(r)} | ${institutionCell(r)} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
     }
   } else {
-    lines.push('| Septenary Level | Instrument | Variable (.sav) | What it measures | Confidence | Confirmations | Justification |');
-    lines.push('|---|---|---|---|---|---|---|');
+    lines.push('| Septenary Level | Source | Instrument | Variable (.sav) | What it measures | Confidence | Confirmations | Justification |');
+    lines.push('|---|---|---|---|---|---|---|---|');
     for (const r of psyRows) {
-      const sav = r.SAV_COLUMN
-        ? `\`${r.SAV_COLUMN}\``
-        : (r.VARIABLE_TYPE === 'METAPHYSICS' ? '— (metaphysical instrument, no .sav)' : '— (not yet reconciled with the catalog)');
-      lines.push(`| #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${sav} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
+      lines.push(`| #${r.LEVEL_ORDER} ${r.LEVEL_NAME} | ${sourceCell(r)} | ${(r.INSTRUMENT_LABEL || '').trim()} | ${savCell(r)} | ${(r.RECORDED_BEHAVIOR || '').trim()} | ${r.CONFIDENCE_LEVEL} | ${r.NUMBER_CONFIRMATIONS} | ${(r.CORRESPONDENCE_JUSTIFICATION || '').trim()} |`);
     }
   }
   lines.push('');
@@ -411,13 +464,13 @@ function buildReport({ chakraRows, chakraVarRows, wayRows, wayVarRows, psyRows, 
   lines.push('|---|---|---|---|');
   lines.push(`| Chakras ↔ Septenary Constitution | ${chakraRows.length} | — (no \`NUMBER_CONFIRMATIONS\` column) | Firebird — \`GDX_PSY_CHAKRA\` |`);
   if (chakraVarRows.length > 0) {
-    lines.push(`| Metaphysical Variables ↔ Chakras | ${chakraVarRows.length} | ${sumConfirmations(chakraVarRows)} | Firebird — \`GDX_PSY_CHAKRA_VAR_MAP\` |`);
+    lines.push(`| Variables & Liberal Arts ↔ Chakras | ${chakraVarRows.length} | ${sumConfirmations(chakraVarRows)} | Firebird — \`GDX_PSY_CHAKRA_VAR_MAP\` |`);
   }
   lines.push(`| Five Ways ↔ Septenary Constitution | ${wayRows.length} | ${sumConfirmations(wayRows)} | Firebird — \`GDX_TA_WAY_SEPT_MAP\` |`);
   if (wayVarRows.length > 0) {
-    lines.push(`| Metaphysical Variables ↔ Five Ways | ${wayVarRows.length} | ${sumConfirmations(wayVarRows)} | Firebird — \`GDX_TA_WAY_SEPT_MAP\` |`);
+    lines.push(`| Variables & Liberal Arts ↔ Five Ways | ${wayVarRows.length} | ${sumConfirmations(wayVarRows)} | Firebird — \`GDX_TA_WAY_SEPT_MAP\` |`);
   }
-  lines.push(`| Psychometrics ↔ Septenary Constitution | ${psyRows.length} | ${sumConfirmations(psyRows)} | Firebird — \`GDX_PSY_SEPT_LEVEL_PSY_MAP\` |`);
+  lines.push(`| Variables & Liberal Arts ↔ Septenary Constitution | ${psyRows.length} | ${sumConfirmations(psyRows)} | Firebird — \`GDX_PSY_SEPT_LEVEL_PSY_MAP\` |`);
   lines.push(`| Psychometrics ↔ Virtues (Virtology) | ${virtueRows.length} | ${sumConfirmations(virtueRows)} | Firebird — \`GDX_VT_VARIABLE_VIRTUE_MAP\` |`);
   lines.push(`| **Total cataloged associations** | **${totalDb}** | **${totalConfirmations}** | all in the database |`);
   lines.push('');
@@ -461,7 +514,7 @@ async function main() {
     chakraRows = SAMPLE_CHAKRA_ROWS;
     chakraVarRows = SAMPLE_CHAKRA_VAR_ROWS;
     wayRows = SAMPLE_WAY_ROWS;
-    wayVarRows = [];
+    wayVarRows = SAMPLE_WAY_VAR_ROWS;
     psyRows = SAMPLE_PSY_SEPT_ROWS;
     virtueRows = SAMPLE_VIRTUE_ROWS;
   } else {

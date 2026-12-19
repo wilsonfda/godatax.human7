@@ -1,0 +1,10 @@
+{
+  "name": "gdx-ml-results-artifacts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Applies ml_results_model_firebird25.sql to local/web Firebird and backfills GDX_ML_* tables from existing 10.gdx.machine.learning/output/*.md reports. See apply_ml_results_ddl.js and backfill_ml_results_from_md.js.",
+  "main": "apply_ml_results_ddl.js",
+  "dependencies": {
+    "node-firebird": "^2.16.0"
+  }
+}

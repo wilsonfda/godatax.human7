@@ -1,0 +1,10 @@
+{
+  "name": "gdx-migration-add-id-user-student",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One-off migration: adds GDX_PSY_STUDY.ID_USER_STUDENT (BIGINT) to the local and/or web Firebird databases and backfills existing rows. See migrate.js.",
+  "main": "migrate.js",
+  "dependencies": {
+    "node-firebird": "^2.16.0"
+  }
+}

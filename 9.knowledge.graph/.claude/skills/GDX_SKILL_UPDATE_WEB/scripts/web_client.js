@@ -82,7 +82,11 @@ function encodeValue(col, v) {
     throw new Error(`Unexpected date value in column ${col.name}`);
   }
   if (typeof v === 'bigint') return v.toString();
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'number' && Number.isFinite(v)) {
+    // NUMERIC(p,s): exactly the column's own decimals, as text, so that no
+    // float formatting on the server can add digits the column refuses.
+    return col.scale < 0 ? v.toFixed(-col.scale) : v;
+  }
   if (typeof v === 'string') return v;
   throw new Error(`Cannot send the value of column ${col.name} (${typeof v})`);
 }

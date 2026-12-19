@@ -7,11 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **GDX_HUMAN 7** (GoDataX Human) is a research and data-engineering project built around one real
 psychometric study — *"Predictors of Adaptability to Military Higher Education"* (423 military
 cadets) — expanded into a relational model, four philosophical/esoteric interpretive bridges
-(Septenary Constitution, Kundalini chakras, Aquinas's Five Ways, Virtology), physiological
+(Septenary Constitution, Kundalini chakras, Aquinas's Five Ways, Virtology — plus a 7-liberal-arts
+Trivium/Quadrivium cross-link, `GDX_LIBERAL_ART_MAP` in folder 14), physiological
 (cardiac-coherence/HRV) data, a star-schema data warehouse, a Neo4j knowledge graph, two graph-ML
-models, and an LLM agent over that graph. It is a documentation + SQL + Node.js/Python automation
-repository, not a compiled application: there is **no CI, no build step, no repo-wide test
-suite**. Main branch is `master`.
+models, an LLM agent over that graph, an environmental/anomalous-phenomena sensing schema (folder
+15), and a project-authored mathematical feature-space/latent-representation/curvature-depth
+framework over the whole dataset (folder 16, `GDX_HNF_*`). It is a documentation + SQL +
+Node.js/Python automation repository, not a compiled application: there is **no CI, no build
+step, no repo-wide test suite**. Main branch is `master`.
 
 Nearly all automation is implemented as **Claude Code skills** (`.claude/skills/<NAME>/SKILL.md`),
 one set per numbered top-level folder. The two entry-point documents, read in full before making
@@ -43,6 +46,9 @@ independent git repositories — nothing above this repo's own root is part of i
 13.onboarding.env/                  local Firebird DB bootstrap (GDS32.DLL direct, no server) + onboarding script
 14.metaphysical.measuring.instrument/  OT7 metaphysical instrument, association maps to the other bridges
 15.environmental.anomalous.phenomena/  GDX_PH_* schema for environmental/anomalous phenomena sensing
+16.hypotheses.non.fingo/            mathematical-model layer (feature space/latent/distance/CDI/
+                                    curvature/trajectories/cross-perspective relations, F1-F7) over
+                                    folders 2-9, own GDX_HNF_* schema, never writes back upstream
 ```
 
 Each numbered folder is close to self-contained: its own `.claude/skills/`, its own `.md` docs,
@@ -76,8 +82,9 @@ node <script>.js [--study <slug>]              # apply it — confirm with a hum
 - `--dry-run` is supported by essentially every write-capable skill — always run it first.
 - `--study <slug>` scopes a run to one study; required by every skill built/updated since
   2026-09-17/18 (dashboards, DW loader, knowledge-graph export, link suggestions).
-- The two `10.gdx.machine.learning/` skills are read-only against Neo4j; they never touch
-  Firebird directly.
+- The two `10.gdx.machine.learning/` skills read their model from Neo4j only; since 2026-12-17
+  both also persist their results into local-only `GDX_ML_*` Firebird tables (never written back
+  into Neo4j or any upstream source table).
 - Some generation scripts (e.g. `2.relational.model.psychometrics/.claude/skills/GDX_SKILL_LOAD_RLT_MODEL_DB/scripts/generate_load_scripts.py`)
   are Python and must be run from the repo root since their default `--sav`/`--out-dir` paths are
   relative to the current working directory, not the script's own location — check each

@@ -1,0 +1,10 @@
+{
+  "name": "gdx-migration-composite-pk-gdx-psy-study",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One-off migration: turns GDX_PSY_STUDY's primary key into a composite (ID_STUDY, ID_USER_STUDENT) key on the local and/or web Firebird databases, and cascades the same composite into every table with a foreign key to GDX_PSY_STUDY. See migrate.js.",
+  "main": "migrate.js",
+  "dependencies": {
+    "node-firebird": "^2.16.0"
+  }
+}

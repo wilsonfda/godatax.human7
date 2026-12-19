@@ -19,9 +19,25 @@
 > for the brand-new `16.hypotheses.non.fingo/` module: a from-scratch, project-authored
 > multidimensional feature-space mathematical model, implemented one function at a time, starting
 > with `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS; F1 — feature-space assembly and normalization) and its
-> `GDX_HNF_*` schema. This is the single entry point for a developer joining the project: what it
-> is, how the pieces fit together, how to run every automation, and what each relational schema
-> looks like.
+> `GDX_HNF_*` schema. Updated again 2026-12-19, from a direct read of the local `GODATAX7HPH.GDB`
+> catalog (via `isql -x`) against every `.md`/`SKILL.md` in the repo, to catch drift between what
+> had actually been built and what this document described: `16.hypotheses.non.fingo/` had grown
+> from 1 skill (F1 only) to **21** — `F1` through `F7` are all implemented, each with an
+> HTML-rendering `_GRAPH` companion skill, plus a `FINAL_DASHBOARD` skill consolidating every
+> layer into one panel; `F8` (the Virtology application layer) is the one function still unbuilt.
+> `14.metaphysical.measuring.instrument/` gained `GDX_LIBERAL_ART_MAP` (`artifacts/
+> gdx_liberal_art.sql`), giving each of the 7 Trivium/Quadrivium liberal arts its own
+> correspondence to the other four philosophical/esoteric bridges via a new nullable
+> `ID_LIBERAL_ART` FK on each `"_MAP"` table. A `_shared/migrations/composite_pk_gdx_psy_study/`
+> one-off migration turned `GDX_PSY_STUDY`'s primary key from a plain `ID_STUDY` surrogate into a
+> composite `(ID_STUDY, ID_USER_STUDENT)` key, cascaded to every child table, so two different
+> students' independently-created local databases never collide on the same `ID_STUDY` once both
+> sync to the shared web database. Also newly documented: `6.cardiac.coherence/`'s
+> `GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2`, a first, deliberately scoped Bluetooth-LE
+> heart-rate-streaming skill with no Firebird integration yet. Total skill count: **46** (was 25).
+> This is the single entry point for a developer joining the
+> project: what it is, how the pieces fit together, how to run every automation, and what each
+> relational schema looks like.
 
 ## Repository
 
@@ -283,7 +299,8 @@ GDX_HUMAN7/
   13.onboarding.env/               <- local Firebird bootstrap (GDS32.DLL direct) + web-catalog sync
   14.metaphysical.measuring.instrument/  <- OT-7 instrument + generic variable<->framework linker
   15.environmental.anomalous.phenomena/  <- GDX_PH_* schema for environmental/anomalous sensing (DDL only, no skill yet)
-  16.hypotheses.non.fingo/        <- mathematical-model layer (feature space, F1-F8) over folders 2-9
+  16.hypotheses.non.fingo/        <- mathematical-model layer (feature space/latent/distance/CDI/
+                                      curvature/trajectories/relations, F1-F7 built, F8 pending) over folders 2-9
 ```
 
 The numbering reflects, broadly, dependency order: every folder consumes data from lower-numbered
@@ -296,9 +313,10 @@ generic, interactive alternative to the batch mapping skills already in folders 
 a DDL-only schema extension with no loader skill and no DW/graph integration yet (see §12/§13); `16`
 is a different kind of later addition — not a new data-collection domain, but a mathematical-model
 layer that *reads* folders 2–9 (relational, BI, and optionally the knowledge graph) for one study
-at a time and writes its own derived results (feature spaces today; latent representations,
-distances, the CDI, trajectories and more in later skills) into its own `GDX_HNF_*` schema, never
-back into any source table.
+at a time and writes its own derived results (feature spaces, latent representations, distances,
+the Curvature Depth Index, geometric-curvature transforms, temporal trajectories, and
+cross-perspective relationships — F1 through F7, all implemented) into its own `GDX_HNF_*`
+schema, never back into any source table.
 
 ---
 
@@ -436,12 +454,14 @@ erDiagram
     }
     GDX_PSY_STUDY {
         bigint ID_STUDY PK
+        bigint ID_USER_STUDENT PK
         varchar TITLE
         varchar STATUS
     }
     GDX_PSY_STUDY_PARTICIPANT {
         bigint ID_STUDY PK, FK
         bigint ID_PERSON PK, FK
+        bigint ID_USER_STUDENT
         varchar ANONYMOUS_CODE UK
         smallint CONSENT
     }
@@ -573,6 +593,23 @@ erDiagram
 space — a simple person↔occupation history table). Every surrogate key is a `BIGINT` populated by
 a Firebird `BEFORE INSERT` trigger reading from a matching `SEQ_GDX_PSY_*` sequence — no id is
 ever hardcoded by application code except in the frozen, one-time historical load scripts.
+
+**`GDX_PSY_STUDY`'s primary key is now composite, `(ID_STUDY, ID_USER_STUDENT)`** — not the plain
+`ID_STUDY` surrogate shown in older versions of this diagram. `ID_USER_STUDENT` is
+`GDX_EAD_USERS.ID_USER` of the account that registered the study (resolved by `_shared/
+account_gate/`); it has no FK, since `GDX_EAD_USERS` is excluded from every local DDL (see
+`13.onboarding.env/godatax_human_full_ddl_no_gdx_ead_firebird25.sql`'s own header) and lives only
+on `firebird.godatax.com`. **Why composite:** each student's local database is created
+independently (§13), so two different students' first-ever study can both land on local
+`ID_STUDY = 1`; `GDX_SKILL_UPDATE_WEB` (§4 Step 9) upserts "by primary key, local always wins on
+content", so with `ID_STUDY` alone as the key the second student's sync would silently overwrite
+the first student's unrelated study on the shared web database. `_shared/migrations/
+composite_pk_gdx_psy_study/migrate.js` is the one-off migration that performed this change: it
+discovers every child table with a FK into `GDX_PSY_STUDY` from the Firebird system catalog
+(`RDB$RELATION_CONSTRAINTS`/`RDB$REF_CONSTRAINTS`/`RDB$INDEX_SEGMENTS`, never a hardcoded table
+list), adds/backfills `ID_USER_STUDENT` on each, and cascades the same composite key down —
+`GDX_PSY_STUDY_PARTICIPANT` above is one such child (its own `ID_USER_STUDENT` is a plain column,
+not part of its PK, which stays `(ID_STUDY, ID_PERSON)`).
 
 **Two later extensions to this base schema, both standalone single-purpose scripts in this
 folder:**
@@ -803,7 +840,12 @@ in §4 Step 3 (`confirmation_fields_association_maps_firebird25.sql`).
 
 No dedicated onboarding skill for the schema itself (static DDL/DML + a simulation dataset), but
 `GDX_SKILL_LOAD_CC_MAPS_DB` links its participants to a study. Schema `GDX_CC_*` for capturing
-cardiac coherence with the medical ECG/HRV device.
+cardiac coherence with the medical ECG/HRV device. A later addition, `GDX_SKILL_CONNECT_LOAD_
+HUAWEI_WATCH_GT2`, is a first, deliberately scoped step toward a second, consumer-grade data
+source: it connects to a Huawei Watch GT2 over Bluetooth LE (via the standard GATT Heart Rate
+Service, not Huawei's proprietary protocol) and streams real-time BPM/RR to the console/CSV —
+**no Firebird connection yet**, no `GDX_CC_*` writes; that integration is explicitly a later step
+once the Bluetooth connection itself is validated against the real watch.
 
 **Key doc:** `GDX_CC_Psychometrics_Person_Mapping.md` — central point: **`GDX_CC_PERSON` is not
 a parallel person catalog**; its `ID_PERSON` is a direct FK into `DW_DIM_PERSON`/
@@ -1060,6 +1102,25 @@ counts independent corroborations of a correspondence, not how confident the fir
 sibling, kept as a separate skill because `GDX_VT_VARIABLE_VIRTUE_MAP`'s shape genuinely differs
 (no instrument column, two justification columns, a `SCALE_POLARITY` column).
 
+A third piece lives here too: `artifacts/gdx_liberal_art.sql` adds `GDX_LIBERAL_ART_MAP` — the
+OT-7 instrument operationalizes the seven medieval liberal arts (Trivium: Grammar, Logic,
+Rhetoric; Quadrivium: Arithmetic, Geometry, Music, Astronomy) as seven `GDX_PSY_VARIABLE` rows,
+but until this table existed they were only ever linked to the other bridges *in bulk*, one row
+covering the whole OT-7 construct — never one row per individual art, since no source backs a
+distinct correspondence per lens. `GDX_LIBERAL_ART_MAP` is shaped exactly like the other `"_MAP"`
+association tables (its own `ID_INSTRUMENT`/`ID_VARIABLE` link, `RECORDED_BEHAVIOR`,
+`CORRESPONDENCE_JUSTIFICATION`, `CONFIDENCE_LEVEL`, confirmation trio — all nullable, since the
+seven base taxonomy rows seeded by this script carry no concrete correspondence yet, only
+`GROUP_NAME`/`ORDER_NUM`/`NAME`). Its own `ID_MAPPING` surrogate key is then referenced by a new,
+nullable `ID_LIBERAL_ART` FK added to each of the four philosophical/esoteric bridge `"_MAP"`
+tables (`GDX_PSY_SEPT_LEVEL_PSY_MAP`, `GDX_PSY_CHAKRA_VAR_MAP`, `GDX_TA_WAY_SEPT_MAP`,
+`GDX_VT_VARIABLE_VIRTUE_MAP` — deliberately **not** `GDX_PH_EVENT_VAR_MAP`, an unrelated domain),
+scoping one of their rows to one specific art instead of to the OT-7 construct as a whole.
+`GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS --liberal-art` (instead of `--variable`/`--variable-id`)
+is how a per-art correspondence gets recorded; `GDX_SKILL_LIST_ASSOCIATIONS` reports both sources
+side by side with a **Source** column (`Variable` vs. `Liberal Art: <name> (TRIVIUM|QUADRIVIUM)`),
+never silently merging a liberal-art row into the fixed 5-row Way↔Level catalog.
+
 ### Step 15 — `15.environmental.anomalous.phenomena/` — `GDX_PH_*` schema (DDL only, no skill yet)
 
 `environmental_anomalous_phenomena_model_firebird25.sql` defines 15 new tables (`GDX_PH_LOCATION`,
@@ -1080,7 +1141,7 @@ person's psychometric/physiological/cardiac-coherence data (the stated purpose o
 module — see the source images' own timeline diagram). See §12/§13 for how this changes (and
 doesn't change) the project's architecture diagram.
 
-### Step 16 — `16.hypotheses.non.fingo/` — mathematical-model layer (feature space today)
+### Step 16 — `16.hypotheses.non.fingo/` — mathematical-model layer (F1–F7 implemented, F8 pending)
 
 This is a from-scratch, project-authored mathematical model defining eight functions F1–F8 over a
 per-person feature space `x(t) = [Ψ, Φ, N, B, A, C, E, M]` — normalization/comparability (F1), latent
@@ -1089,24 +1150,45 @@ latent), reference baselines (individual/population/normative), temporal traject
 Knowledge Graph relations (F7), and the Virtology application layer (F8) — with an explicit,
 repeated epistemological caveat throughout: a metaphysical category (chakra, Thomistic Way,
 septenary level) never automatically becomes a numeric feature, and a statistical association is
-never presented as a causal or ontological one.
+never presented as a causal or ontological one. As of this pass, **F1 through F7 are all
+implemented** (21 skills in total, each `F<n>` paired with an HTML-rendering `_GRAPH` sibling that
+only reads what the compute skill already wrote); **F8 (Virtology) is the one function left**.
 
-Only F1 is implemented so far, by `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS, §5), against a brand-new
-`GDX_HNF_*` schema (`hypotheses_non_fingo_feature_space_model_firebird25.sql`, this folder):
+`F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS, §5) is the foundation every later layer reads
+from, against `hypotheses_non_fingo_feature_space_model_firebird25.sql` (this folder):
 `GDX_HNF_PERSPECTIVE` (the 8-symbol catalog), `GDX_HNF_FEATURE_DICTIONARY` (a cross-domain
 pointer back to the real source of each characteristic — a `GDX_PSY_VARIABLE`, a
 `GDX_CC_HRV_WINDOW` column, …), `GDX_HNF_FEATURE_SPACE_RUN`/`GDX_HNF_FEATURE_RUN_MEMBER`
 (versioned run metadata) and `GDX_HNF_FEATURE_VALUE`/`GDX_HNF_NORMALIZATION_PARAM` (the assembled
 `x(t)`/`z(t)` values and their frozen normalization parameters). Each run is immutable and
-reproducible; only the two catalogs are insert-if-missing across runs/studies. F2–F8 are expected
-to land as additional skills in this same folder, each adding its own tables on top of
-`GDX_HNF_FEATURE_SPACE_RUN` rather than this skill being extended to cover them.
+reproducible; only the two catalogs are insert-if-missing across runs/studies.
+
+Every later layer adds its own tables on top of F1's output (or of the layer directly before it)
+rather than reopening an earlier one:
+
+| Layer | What it computes | Skill(s) (each `_GRAPH` sibling only renders, never recomputes) |
+|---|---|---|
+| F2 | Learns `h(t)` — PCA (fit in Node.js with `ml-pca`), an autoencoder and UMAP (both via a Python subprocess, `scikit-learn`/`umap-learn`) | `F2_GDX_SKILL_LATENT_REPRESENTATIONS` + `F2_GDX_SKILL_LATENT_REP_GRAPH` |
+| F3 | Pairwise distance between every two persons' profiles — Euclidean, RMS, Mahalanobis (regularized when ill-conditioned) — in either F1's feature space or F2's latent space | `F3_GDX_SKILL_DISTANCE_SIMILARITY_PROFILES` + `_GRAPH` |
+| F4 | The Curvature Depth Index: `CDIx` (original feature space, 4 reference bases: personal/cohort/population/instrument norm) and its latent-space sibling `CDIh` (3 bases, one of which projects the F4 personal baseline through F2's own PCA loadings); a comparison layer pairing `CDIx`/`CDIh` per person; a reference-profiles layer annotating the bases with provenance and freezing parallel personal-vs-population indices | `F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS`, `F4_CURV_DEPTH_KPI_LATENT_SPACE`, `F4_CURV_DEPTH_KPI_COMPARE_MODEL`, `F4_REFERENCE_PROFILES` (each + `_GRAPH`) |
+| F5 | Two real, explicit transforms of an already-frozen CDI — a linear visual-depth rescaling and a Gaussian dip curve — plus a permanent, schema-CHECKed refusal to compute a true Riemannian scalar curvature (`SCALAR_CURVATURE_COMPUTED` always 0; no manifold/metric/connection exists anywhere in this pipeline) | `F5_GEOMETRIC_CURVATURE` + `_GRAPH` |
+| F6 | Evaluates the CDIx RMS-distance shape once per real session for one subject, turning a sequence of points into a trajectory: `DELTA_CDI` between adjacent real sessions and a discrete velocity when real elapsed time exists; `CAUSAL_CLAIM_MADE` is schema-CHECKed to always equal 0 | `F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION` + `_GRAPH` |
+| F7 | Fits real `ADDITIVE_LINEAR` and (when coverage allows) `LINEAR_WITH_INTERACTION` regressions between perspective composite scores and an explicit outcome; `GENERAL_NONLINEAR` is a permanent, schema-enforced non-computation (the function family is undefined); every run's `RELATION_KIND` is schema-CHECKed to `STATISTICAL_ASSOCIATION`, never a cause | `F7_RELATIONSHIPS_PERSPECTIVES` + `_GRAPH` |
+| — | A single consolidated HTML panel over every layer above that already has a run for the study — one stat card per layer, a real perspectives strip, a real pipeline-status strip; a layer with no run shows an explicit "not available" card | `FINAL_DASHBOARD` |
+
+F8 (the Virtology application layer) is the one function from the original eight-function design
+not yet built in this folder — Virtology itself is a separate, already-real deliverable in
+`12.gdx.virtology/` (§4.11/Step 12), not reimplemented here. See this folder's own
+`hypotheses_no_fingo.md` for the full mathematical foundation and §5 below for every skill's
+individual reference entry.
 
 ---
 
 ## 5. Skills Catalog — Full Reference
 
-25 skills exist today, grouped by the folder that owns them.
+46 skills exist today, grouped by the folder that owns them (`16.hypotheses.non.fingo/` alone now
+accounts for 21 of them — F1 through F7 plus their `_GRAPH` rendering siblings and
+`FINAL_DASHBOARD`).
 
 ### `0.new.instrument/`
 
@@ -1344,6 +1426,29 @@ inserts the association.
 **Key rules:** never writes to `GDX_CC_PERSON`/`SESSION`/`GDX_PSY_PERSON`; never invents
 consent (always `CONSENT=0`, a human must confirm it later); never reassigns/duplicates an
 existing study association — a person already claimed by an earlier study is left untouched.
+
+#### `GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2`
+**Purpose:** Connects to a Huawei Watch GT2 over Bluetooth LE and streams its real-time heart
+rate (BPM, and real RR intervals when the device reports them) — connection/reading only, no
+database integration yet.
+**Trigger:** the user asks to connect to, pair with, scan for, or read live heart rate from a
+Huawei Watch GT2, or test that connection.
+**Inputs (PowerShell-native, single dash):** `-Scan`/`-ScanSeconds <n>`; `-Address <text>`;
+`-NameContains <text>` (default `"watch gt2"`); `-Duration <seconds>`; `-Csv <path>`; `-Sample`
+(synthetic stream, no Bluetooth).
+**Outputs:** console stream + optional CSV (`timestamp_iso,bpm,rr_ms,sensor_contact_detected,
+source`); a console-only summary (count, mean/min/max BPM, RMSSD if ≥2 real RR intervals) on
+exit. No Firebird writes of any kind.
+**How it works:** uses only the Windows `Windows.Devices.Bluetooth` WinRT API (no Node.js/npm,
+no native module) via Windows PowerShell 5.1 — not PowerShell 7, which cannot load the needed
+WinRT type projection; a small C# class (`BleBridge.cs`, compiled on first run via `csc.exe`)
+bridges WinRT events into a plain `ConcurrentQueue<T>` the script polls, since
+`Register-ObjectEvent` refuses WinRT events directly. Reads the standard BLE GATT Heart Rate
+Service (`0x180D`/`0x2A37`) — the same profile chest straps use — which on this watch is, in
+practice, only advertised while a workout with heart-rate broadcast is active.
+**Key rules:** never implements Huawei's proprietary encrypted protocol; never fabricates an RR
+interval from notification timing (RMSSD only computed from real RR data); never writes to
+Firebird or asks for a study/person; never pairs/bonds destructively. Windows-only.
 
 ### `7.multidimensional.database/`
 
@@ -1613,25 +1718,29 @@ secret. Verified end-to-end against the 2026-10-19 DDL (427 statements: 55 seque
 ### `14.metaphysical.measuring.instrument/`
 
 #### `GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS`
-**Purpose:** Interactively associates one `GDX_PSY_VARIABLE` to a Septenary Constitution level, a
-Way of Thomas Aquinas, or a Kundalini Chakra — one association at a time, as opposed to
+**Purpose:** Interactively associates one `GDX_PSY_VARIABLE` — or, alternatively, one of the 7
+Trivium/Quadrivium liberal arts (`--liberal-art`) — to a Septenary Constitution level, a Way of
+Thomas Aquinas, or a Kundalini Chakra — one association at a time, as opposed to
 `GDX_SKILL_LOAD_SEPT_MAPS_DB`'s whole-study batch.
 **Trigger:** the user wants to connect/map/link one specific variable (e.g. an OT-7 metaphysical
-variable, or any psychometric variable) to one of these three frameworks, or confirm/corroborate
-one that already exists.
-**Inputs:** `--variable`/`--variable-id`; `--target septenary|way|chakra` plus `--level <1-7>` /
-`--way <1-5>` / `--chakra <1-7>`; `--behavior`; `--justification`; `--confidence` (default
-`SPECULATIVE`); `--confirmed-by` and `--institution` (mandatory on every insert/confirm).
+variable, any psychometric variable, or one of the seven liberal arts themselves) to one of these
+three frameworks, or confirm/corroborate one that already exists.
+**Inputs:** `--variable`/`--variable-id` **or** `--liberal-art` (mutually exclusive sources);
+`--target septenary|way|chakra` plus `--level <1-7>` / `--way <1-5>` / `--chakra <1-7>`;
+`--behavior`; `--justification`; `--confidence` (default `SPECULATIVE`); `--confirmed-by` and
+`--institution` (mandatory on every insert/confirm).
 **Outputs:** one new/updated/re-confirmed row in `GDX_PSY_SEPT_LEVEL_PSY_MAP`,
-`GDX_TA_WAY_SEPT_MAP`, or `GDX_PSY_CHAKRA_VAR_MAP` (a **new** table this skill's `--target
-chakra` depends on — `GDX_PSY_CHAKRA` itself has no mapping columns of its own; must be applied
-once before use).
-**How it works:** resolves the variable and the target catalog row live, echoing the resolved
-name back for confirmation; for `--target way`, never asks for a septenary level — it is read
-from that Way's own existing conceptual row, so a variable's Way association can never
-contradict the Way↔Level correspondence already on record; checks for an existing association
-first (`--confirm`/`--update`/`--allow-duplicate`, same three-way branch as its Virtology
-sibling); always a confirmed `--dry-run` before a real write.
+`GDX_TA_WAY_SEPT_MAP`, or `GDX_PSY_CHAKRA_VAR_MAP` — with either `ID_VARIABLE` set (variable
+source) or `ID_LIBERAL_ART` set, pointing at `GDX_LIBERAL_ART_MAP` (liberal-art source,
+`artifacts/gdx_liberal_art.sql`, §4 Step 14), never both (`GDX_PSY_CHAKRA_VAR_MAP` is a **new**
+table this skill's `--target chakra` depends on — `GDX_PSY_CHAKRA` itself has no mapping columns
+of its own; must be applied once before use).
+**How it works:** resolves the variable/liberal-art and the target catalog row live, echoing the
+resolved name back for confirmation; for `--target way`, never asks for a septenary level — it is
+read from that Way's own existing conceptual row, so an association can never contradict the
+Way↔Level correspondence already on record; checks for an existing association first
+(`--confirm`/`--update`/`--allow-duplicate`, same three-way branch as its Virtology sibling);
+always a confirmed `--dry-run` before a real write.
 **Key rules:** never invents the level/way/chakra, the behavior, the justification, or the
 confirmer/institution; never touches the fixed catalogs themselves; never runs DDL. The general
 pattern `GDX_SKILL_ASSOCIATES_VIRTUE_TO_CONSTRUCTOR` (§5, `12.gdx.virtology/`) mirrors for the
@@ -1651,14 +1760,25 @@ also printed to the console.
 **How it works:** reads five Firebird tables — `GDX_PSY_CHAKRA` (chakra↔level, 7 rows, the one
 table with neither `CONFIDENCE_LEVEL` nor `NUMBER_CONFIRMATIONS`), `GDX_PSY_CHAKRA_VAR_MAP`,
 `GDX_TA_WAY_SEPT_MAP`, `GDX_PSY_SEPT_LEVEL_PSY_MAP`, and `GDX_VT_VARIABLE_VIRTUE_MAP` ×
-`GDX_VT_VIRTUE` — cross-referencing by `.sav` column where a variable appears in more than one
-section (e.g. `ENGAGvigor`), and summing `NUMBER_CONFIRMATIONS` per section and overall.
+`GDX_VT_VIRTUE` — plus, via each of the first four's `ID_LIBERAL_ART` FK, `GDX_LIBERAL_ART_MAP`
+(§4 Step 14) — cross-referencing by `.sav` column where a variable appears in more than one
+section (e.g. `ENGAGvigor`), and summing `NUMBER_CONFIRMATIONS` per section and overall. Every
+row covering `GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS`'s two possible sources is shown with a
+**Source** column (`Variable` vs. `Liberal Art: <name> (TRIVIUM|QUADRIVIUM)`) rather than being
+merged or silently dropped.
 **Key rules:** never invents an association (every printed row is a real Firebird row); never
 writes to Firebird/Neo4j (Markdown report only); repeats the same no-empirical-validity caveat
 every correspondence table in the project already carries; has no knowledge file of its own — a
 new correspondence added anywhere is picked up automatically on the next run.
 
 ### `16.hypotheses.non.fingo/`
+
+21 skills — F1 through F7, each paired with an HTML-rendering `_GRAPH` sibling, plus
+`FINAL_DASHBOARD`. Every `_GRAPH` skill shares the same posture, stated once here rather than
+repeated 10 times below: it is **read-only**, renders a standalone English-only HTML page from
+rows its non-`_GRAPH` counterpart (or an earlier layer) already wrote, and never recomputes,
+re-fits, or re-normalizes anything itself — a layer with no run yet gets an explicit "not
+available" card, never a fabricated placeholder.
 
 #### `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS)
 **Purpose:** Implements F1 of this project's multidimensional feature-space model — for one study,
@@ -1681,9 +1801,193 @@ normalization parameters (`REFERENCE_SAMPLE='STUDY_SAMPLE'`); with `--include-gr
 each person's `GDX_PSY_PERSON` node in Neo4j for extra numeric properties, but only reports them
 (never auto-catalogs a graph property into a perspective on its own).
 **Key rules:** never computes a latent embedding, a distance, a CDI, a baseline, or anything from
-F2–F8 (later skills in this folder); never turns a metaphysical category (M) into a feature;
+F2–F7 (later skills in this folder); never turns a metaphysical category (M) into a feature;
 never imputes/zero-fills a missing value; never updates a past run in place; never writes to
 Neo4j.
+
+#### `F1_GDX_SKILL_MFS_GRAPH`
+**Purpose:** Renders F1's own z-score run as one chart card per feature.
+**Trigger:** the user asks to plot/chart/visualize the feature space or z-scores for a study
+that MFS has already run.
+**Inputs:** `--study <slug>`.
+**Outputs:** a standalone HTML page, no DB writes.
+**How it works:** reads `GDX_HNF_FEATURE_SPACE_RUN`/`FEATURE_RUN_MEMBER`/`FEATURE_DICTIONARY`/
+`NORMALIZATION_PARAM`/`FEATURE_VALUE` for a `ZSCORE` run, drawing a standard normal reference
+curve, a dashed reference-mean line, and one solid rule per real, non-missing observation per the
+project's own design-document figure 3.F1 — never an illustrative placeholder.
+
+#### `F2_GDX_SKILL_LATENT_REPRESENTATIONS`
+**Purpose:** Implements F2 — maps F1's frozen `z(t)` into a smaller learned vector `h(t)` via
+three techniques.
+**Trigger:** the user asks to reduce dimensionality, compute a latent space, or run PCA/an
+autoencoder/UMAP for a study.
+**Inputs:** `--study <slug>` --method pca|autoencoder|umap`.
+**Outputs:** `GDX_HNF_LATENT_RUN`/`LATENT_RUN_FEATURE`/`LATENT_DIMENSION`/`LATENT_VALUE`/
+`LATENT_LOADING`.
+**How it works:** PCA is fit directly in Node.js (`ml-pca`); the autoencoder (scikit-learn
+`MLPRegressor`) and UMAP (`umap-learn`) are fit via a Python subprocess
+(`scripts/fit_latent.py`, needs `requirements.txt` installed).
+**Key rules:** never computes a distance/CDI/trajectory/relationship (F3–F7); autoencoder/umap
+unavailable without the Python environment.
+
+#### `F2_GDX_SKILL_LATENT_REP_GRAPH`
+**Purpose:** Renders one 2D scatter card per method (PCA with real loading-direction arrows —
+a biplot —, autoencoder, UMAP), each plotting every person's own first two latent coordinates.
+**Inputs:** `--study <slug>`. A method with no run yet gets an explicit "Not available" card.
+
+#### `F3_GDX_SKILL_DISTANCE_SIMILARITY_PROFILES`
+**Purpose:** Implements F3 — pairwise distance between every two persons' own profile vectors, in
+F1's feature space or F2's latent space.
+**Trigger:** the user asks to compute distance/similarity between participants, a distance
+matrix, or Euclidean/RMS/Mahalanobis distance.
+**Inputs:** `--study <slug> [--space feature|latent] [--metric euclidean|rms|mahalanobis|all]`.
+**Outputs:** `GDX_HNF_DISTANCE_RUN`/`DISTANCE_DIMENSION`/`DISTANCE_COVARIANCE`/`DISTANCE_VALUE`.
+**How it works:** ordinary Euclidean, RMS (Euclidean / `sqrt(n)`), and Mahalanobis (covariance-
+aware, regularized when the covariance estimate is ill-conditioned).
+**Key rules:** does not compute a reference-baseline deviation index — that is F4's job.
+
+#### `F3_GDX_SKILL_DISTANCE_SIMILARITY_PROFILES_GRAPH`
+**Purpose:** Two cards from a Mahalanobis run: (1) constant-Mahalanobis-distance curves over a
+real 2-dimension marginal of the run's own stored covariance matrix, with the real complete-case
+scatter overlaid (an anisotropic distribution shown honestly, never illustrative); (2) a scatter
+between two real dimensions annotated with their real Pearson correlation coefficient (a
+statistical association, never causal).
+
+#### `F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS`
+**Purpose:** Implements F4 in the original feature space — the Curvature Depth Index (`CDIx`,
+unweighted and weighted) between every complete-case person's observed `z(t)` and an explicit,
+frozen reference profile.
+**Trigger:** the user asks to compute the CDI, a deviation/displacement index, or a KPI of
+distance to a baseline/population/norm.
+**Inputs:** `--study <slug> --reference-type personal|study_cohort|population_reference|
+instrument_norm [--weighted --weights-file <path>]`.
+**Outputs:** `GDX_HNF_CDI_REFERENCE_SET`/`REFERENCE_VALUE`/`GDX_HNF_CDI_RUN`/`RUN_FEATURE`/
+`VALUE`/`VALUE_DETAIL`.
+**Key rules:** does not compute the latent-space variant (`CDIh` — that is the next skill's job).
+
+#### `F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS_GRAPH`
+**Purpose:** Three cards from one `CDIx` run: a histogram of every person's `CDIx(t)`/`CDIx_w(t)`;
+a per-feature ranking of the real RMS contribution to the index (from `CDI_VALUE_DETAIL`, never
+fabricated); one diverging bar chart per representative person (lowest/median-closest/highest
+CDI) showing their full per-feature signed difference vector.
+
+#### `F4_CURV_DEPTH_KPI_LATENT_SPACE`
+**Purpose:** The F4 latent-space sibling — `CDIh` between every complete-case person's fitted
+`h(t)` (one F2 `GDX_HNF_LATENT_RUN`) and an explicit reference expressed in that **same** latent
+coordinate system, built from personal baseline (projected through the run's own PCA loadings),
+latent cohort, or population reference.
+**Inputs:** `--study <slug> --reference-type latent_cohort|population_reference|personal_baseline
+[...]`.
+**Outputs:** `GDX_HNF_CDIH_REFERENCE_SET`/`REFERENCE_VALUE`/`REFERENCE_MEMBER`/`GDX_HNF_CDIH_RUN`/
+`RUN_DIMENSION`/`VALUE`/`VALUE_DETAIL`.
+**Key rules:** does not compute `CDIx` itself.
+
+#### `F4_CURV_DEPTH_KPI_LATENT_SPACE_GRAPH`
+**Purpose:** The same three-card treatment as F4's original-space `_GRAPH` sibling, but for
+`CDIh`: a histogram, a per-latent-dimension RMS-contribution ranking, and representative-person
+diverging bars.
+
+#### `F4_CURV_DEPTH_KPI_COMPARE_MODEL`
+**Purpose:** Pairs by `ID_PERSON` one `CDIx` run and one `CDIh` run (both evaluated for the same
+study), excluding — and counting, never imputing — anyone present in only one of the two.
+**Inputs:** `--study <slug> [--cdi-run-id <id>] [--cdih-run-id <id>]`.
+**Outputs:** `GDX_HNF_CDI_COMPARE_RUN`/`COMPARE_VALUE`.
+**Key rules:** shaped after the project's own §7.1 fictitious-numbers example, which concludes
+the two indices are not directly interchangeable; does not compute Pearson r, ranks, or
+representative persons itself (the `_GRAPH` sibling's job, at render time) nor `CDIx`/`CDIh`
+themselves.
+
+#### `F4_CURV_DEPTH_KPI_COMPARE_MODEL_GRAPH`
+**Purpose:** Three cards: side-by-side `CDIx`/`CDIh` histograms over the same paired-person set;
+a `(CDIx, CDIh)` scatter per paired person annotated with the real Pearson r (computed here, at
+render time, never stored by the compute skill); a back-to-back bar panel for the three
+representative persons (lowest/median-closest/highest `CDIx`) on two independent scales.
+
+#### `F4_REFERENCE_PROFILES`
+**Purpose:** Annotates F4's three reference bases with structured provenance they don't record on
+their own (which stratification defined a population/cohort, which instrument/manual/validation
+population backs a norm), and pairs one `PERSONAL_BASELINE` run with one `STUDY_COHORT`/
+`POPULATION_REFERENCE` run evaluated against the same `GDX_HNF_FEATURE_SPACE_RUN`, freezing
+`CDIpersonal`/`CDIpopulation` side by side without ever fusing them.
+**Inputs:** `--study <slug>` with one of three input shapes (personal+population run ids;
+reference-set-id + `--stratum VAR=VALUE`; reference-set-id + `--norm-source <path>`).
+**Outputs:** `GDX_HNF_REFPROF_STRATUM`/`NORM_SOURCE`/`DUAL_RUN`/`DUAL_VALUE`.
+**Key rules:** does not compute `CDIx` itself or build a reference set's own center value, and
+does not build the latent-space equivalent.
+
+#### `F4_REFERENCE_PROFILES_GRAPH`
+**Purpose:** One chart card per feature for a real subject (the study's latest
+`PERSONAL_BASELINE` reference set's subject, by default): a constant dashed reference line (live-
+computed mean/median of that subject's first `m` real sessions, `m=4` default), a thin trajectory
+line, and one marker per real session colored by role. Only features with more than `m` real
+sessions are plotted — most psychometric items are skipped with an explicit reason; recomputed
+live, never reading the already-frozen `CDI_REFERENCE_VALUE`.
+
+#### `F5_GEOMETRIC_CURVATURE`
+**Purpose:** Answers "is the CDI a geometric curvature?" by separating what is computable from
+what is not — two real transforms of an already-frozen `CDIx`/`CDIh`: linear visual-depth
+rescaling (`profundidade_visual = a * CDI`) and a Gaussian dip curve
+(`y(s) = -CDI(t) * exp(-s^2/(2*sigma^2))`, storing only `CURVE_MIN_VALUE = -CDI(t)` plus `sigma`,
+never a sampled curve).
+**Inputs:** `--study <slug> --source-kind cdix|cdih (--gain <a> | --sigma <s>)`.
+**Outputs:** `GDX_HNF_VISDEPTH_RUN`/`VISDEPTH_VALUE`, `GDX_HNF_DEPTHCURVE_RUN`/`DEPTHCURVE_VALUE`.
+**Key rules:** never computes a true Riemannian scalar curvature `R(h)` — no manifold/metric/
+connection is defined anywhere in the pipeline; `SCALAR_CURVATURE_COMPUTED` is schema-CHECKed to
+always equal 0, with a mandatory `SCALAR_CURVATURE_SCOPE_NOTE`.
+
+#### `F5_GEOMETRIC_CURVATURE_GRAPH`
+**Purpose:** Two cards computed live (never reading a pre-existing `VISDEPTH_RUN`/
+`DEPTHCURVE_RUN`): several straight `profundidade_visual = a * CDI` reference lines (default
+gains 1/2/5); each representative person's own Gaussian dip curve (default `sigma=1`) — only the
+point at `s=0` is real, the rest is a sampled illustration, stated as such.
+
+#### `F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION`
+**Purpose:** Implements F6 — for one subject, evaluates the already-validated `CDIx` shape once
+per real session instead of once, turning a sequence of real points into a trajectory:
+`DELTA_CDI` between adjacent real sessions, and a discrete velocity `v = |DELTA_CDI| / Delta_t`
+when real elapsed time is available.
+**Inputs:** `--study <slug> --reference-set-id <id> [--subject <id_person>]`.
+**Outputs:** `GDX_HNF_TRAJECTORY_RUN`/`RUN_FEATURE`/`POINT`/`STEP`.
+**Key rules:** reuses an already-built F4 reference set, never builds one of its own;
+`CAUSAL_CLAIM_MADE` is schema-CHECKed to always equal 0 — never attributes a change to a cause.
+
+#### `F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION_GRAPH`
+**Purpose:** A line connecting one subject's real `CDIx(t)` across real sessions, each segment
+tinted by the sign of its own real `DELTA_CDI` (explicitly never implying better/worse), with
+hover detail per point/segment. Reads the already-frozen trajectory, never re-groups sessions;
+labels every point by its own real session grain, never a fictitious "before/during/after" phase
+name outside `--sample`.
+
+#### `F7_RELATIONSHIPS_PERSPECTIVES`
+**Purpose:** Implements F7 — fits real regression relationships between real perspective
+composite scores (the mean of a perspective's own real z-scores for a person) and a real,
+explicit outcome: `ADDITIVE_LINEAR` always, `LINEAR_WITH_INTERACTION` only when at least two
+perspectives have enough real coverage.
+**Inputs:** `--study <slug> --outcome-feature <code,code,...>`.
+**Outputs:** `GDX_HNF_RELMODEL_RUN`/`Y_FEATURE`/`TERM`/`TERM_FEATURE`/`VALUE`.
+**Key rules:** `GENERAL_NONLINEAR` is a permanent, schema-enforced non-computation — the function
+family itself stays undefined; every run's `RELATION_KIND` is schema-CHECKed to
+`STATISTICAL_ASSOCIATION`, never a cause or a philosophical interpretation; does not rebuild or
+duplicate the Knowledge Graph (step 9, already a real, separate deliverable).
+
+#### `F7_RELATIONSHIPS_PERSPECTIVES_GRAPH`
+**Purpose:** Two real cards (F7's own fitted `ADDITIVE_LINEAR` scatter-plus-line, and
+`LINEAR_WITH_INTERACTION` when it was actually fit, else an explicit "not available" card naming
+the reason) plus one deliberately illustrative "functions of different flexibility" demonstration
+card — kept exactly as illustrative as the project's own figure insists, never claimed to be
+fitted to any real data.
+
+#### `FINAL_DASHBOARD`
+**Purpose:** Reads every real run F1–F7 already wrote and renders a single consolidated HTML
+panel: one stat card per layer, a real perspectives strip (which data sources the study actually
+has), a real pipeline-status strip (which layers already have a run), and a footer with the
+consolidated pipeline equation and symbol legend.
+**Trigger:** the user asks for a final/consolidated/overview dashboard of the whole F1–F7
+framework for a study.
+**Inputs:** `--study <slug>`.
+**Key rules:** never recomputes anything — every number comes from each layer's own
+already-written tables; a layer with no run yet shows an explicit "not available" card. Virtology
+(F8 in the wider framework) is intentionally out of scope — it is not implemented in this folder.
 
 ---
 
@@ -2527,5 +2831,6 @@ each folder.
 | Understand the OT-7 metaphysical instrument / add one association at a time | `14.metaphysical.measuring.instrument/OT7_Instrumento_Metafisico.md` + `GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS/SKILL.md` |
 | Audit every interpretive correspondence the framework has made | `14.metaphysical.measuring.instrument/.claude/skills/GDX_SKILL_LIST_ASSOCIATIONS/SKILL.md` (writes `Framework_Associations_<timestamp>.md`) |
 | Understand the environmental/anomalous-phenomena schema (not yet wired into the pipeline) | `15.environmental.anomalous.phenomena/GDXH7ph_Technical_Specification_for_Environmental_and_Anomalous_Phenomena.md` + `environmental_anomalous_phenomena_model_firebird25.sql` |
+| Understand the mathematical feature-space/latent/distance/CDI/curvature/trajectory/relationships framework (F1-F7) | `16.hypotheses.non.fingo/hypotheses_no_fingo.md` (map) + §4 Step 16 / §5 above (per-skill reference) + `FINAL_DASHBOARD/SKILL.md` (consolidated view) |
 | Run any automation | the `SKILL.md` of the specific skill, inside `<folder>/.claude/skills/<name>/` |
 | See the original (pre-update) architecture diagram | `GDX_CTP_H7/GDX_DOCUMENTS/GDX_HUMAN/GDX_Human_Logical_Architecture-en.drawio` |

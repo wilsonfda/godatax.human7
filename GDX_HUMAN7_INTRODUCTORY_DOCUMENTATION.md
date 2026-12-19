@@ -15,7 +15,22 @@
 > `16.hypotheses.non.fingo/`, a mathematical-model layer over this project's existing data
 > (feature spaces, and later latent representations/distances/the CDI/trajectories/knowledge-graph
 > relations/the Virtology layer), starting with its first skill,
-> `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS). This
+> `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS). Updated again 2026-12-19, from a fresh pass
+> over `16.hypotheses.non.fingo/` and `14.metaphysical.measuring.instrument/`: folder 16 now has
+> **21 skills**, not 1 — `F1` through `F7` are all implemented (each with an HTML-rendering
+> `_GRAPH` companion skill reading its own already-written tables), plus a `FINAL_DASHBOARD` skill
+> consolidating all seven into one panel; only `F8` (the Virtology application layer) remains
+> unbuilt. Folder 14 gained `GDX_LIBERAL_ART_MAP`, a new table giving each of the 7 Trivium/
+> Quadrivium liberal arts its own correspondence to the other four philosophical/esoteric bridges
+> (via a new nullable `ID_LIBERAL_ART` FK on each `"_MAP"` table), written through
+> `GDX_SKILL_ASSOCIATE_CONSTRUCT_DIMENSIOS --liberal-art` and read back by
+> `GDX_SKILL_LIST_ASSOCIATIONS`. Also tracks a `_shared/migrations/composite_pk_gdx_psy_study/`
+> one-off migration that turned `GDX_PSY_STUDY`'s primary key from a plain `ID_STUDY` surrogate
+> into a composite `(ID_STUDY, ID_USER_STUDENT)` key (cascaded to every child table), so two
+> different students' independently-created local databases never collide on the same `ID_STUDY`
+> when both sync to the shared web database. `6.cardiac.coherence/` also gained
+> `GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2`, a first Bluetooth-LE heart-rate-streaming skill with
+> no Firebird integration yet. Total skill count: **46** (was 25). This
 > document is the entry point for anyone arriving at the project for the first time — each section points to
 > the most detailed document(s) on the subject (chiefly `GDX_HUMAN7_DEVELOPMENT_KIT.md`, the full
 > reference, which now carries full ER diagrams for every table named here).
@@ -80,7 +95,8 @@ GDX_HUMAN7/
   13.onboarding.env/             <- local Firebird bootstrap (GDS32.DLL direct) + web-sync skill
   14.metaphysical.measuring.instrument/  <- OT-7 instrument + generic cross-framework association skills
   15.environmental.anomalous.phenomena/  <- GDX_PH_* schema for environmental/anomalous sensing (DDL only, no skill yet)
-  16.hypotheses.non.fingo/        <- mathematical-model layer (feature space, F1-F8) over folders 2-9
+  16.hypotheses.non.fingo/        <- mathematical-model layer (feature space/latent/distance/CDI/
+                                      curvature/trajectories/relations, F1-F7 built) over folders 2-9
 ```
 
 The numbering broadly reflects dependency order: each folder consumes data from lower-numbered
@@ -183,6 +199,12 @@ included). Central point documented in `GDX_CC_Psychometrics_Person_Mapping.md`:
 `DW_DIM_PERSON`/`GDX_PSY_PERSON`, the same identity used on the psychometric side. What remains
 to be associated is not the person, it's the **study** (`GDX_PSY_STUDY_PARTICIPANT`), the role
 of `GDX_SKILL_LOAD_CC_MAPS_DB`.
+
+A later addition, `GDX_SKILL_CONNECT_LOAD_HUAWEI_WATCH_GT2`, is a first step toward a second,
+consumer-grade physiological source: it connects to a Huawei Watch GT2 over Bluetooth LE (the
+standard GATT Heart Rate Service, never Huawei's proprietary protocol) and streams real-time
+BPM/RR to the console/CSV — deliberately scoped to connection and reading only, with no Firebird
+integration and no study/person binding yet.
 
 ### 4.6 `7.multidimensional.database/` — The Data Warehouse
 
@@ -305,6 +327,15 @@ every conceptual/interpretive association the whole framework currently claims �
 Five Ways↔level, variable↔level, variable↔virtue — as a catalog-wide audit, not scoped to any
 one study.
 
+A later addition to this folder, `artifacts/gdx_liberal_art.sql`, adds `GDX_LIBERAL_ART_MAP` — a
+7-row classical taxonomy (Trivium: Grammar, Logic, Rhetoric; Quadrivium: Arithmetic, Geometry,
+Music, Astronomy), shaped like the other `"_MAP"` association tables (its own instrument/variable
+link, recorded behavior, justification, confidence level, confirmation fields). A new nullable
+`ID_LIBERAL_ART` FK on each of the four existing bridge `"_MAP"` tables lets a row be scoped to
+one specific liberal art instead of to the whole OT-7 construct. `GDX_SKILL_ASSOCIATE_CONSTRUCT_
+DIMENSIOS --liberal-art` is how a correspondence is recorded per art; `GDX_SKILL_LIST_ASSOCIATIONS`
+reports both sources (variable- and liberal-art-sourced) side by side with a Source column.
+
 ### 4.14 `15.environmental.anomalous.phenomena/` — `GDX_PH_*` schema (DDL only, no skill yet)
 
 `environmental_anomalous_phenomena_model_firebird25.sql` defines 15 new tables (`GDX_PH_LOCATION`,
@@ -316,25 +347,34 @@ table has a nullable FK to `GDX_PSY_PERSON`, following the project's one-person-
 `ID_STUDY` column, so this schema is not yet wired into the Data Warehouse or the knowledge
 graph — see `GDX_HUMAN7_DEVELOPMENT_KIT.md` §12 for the full gap analysis.
 
-### 4.15 `16.hypotheses.non.fingo/` — Mathematical-model layer (feature space today)
+### 4.15 `16.hypotheses.non.fingo/` — Mathematical-model layer (F1–F7 implemented)
 
-This is a from-scratch, project-authored mathematical model defining eight functions F1–F8 over a
-per-person feature space `x(t) = [Ψ, Φ, N, B, A, C, E, M]` — this folder is a different kind of addition than 13–15:
-not a new data-collection domain, but a layer that *reads* folders 2–9 for one study at a time and
-writes its own derived results into its own schema, never back into any source table. Only F1
-("Normalização e comparabilidade") is implemented so far, by
-`F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS), against
-`hypotheses_non_fingo_feature_space_model_firebird25.sql` (`GDX_HNF_PERSPECTIVE`,
-`GDX_HNF_FEATURE_DICTIONARY`, `GDX_HNF_FEATURE_SPACE_RUN`/`GDX_HNF_FEATURE_RUN_MEMBER`,
-`GDX_HNF_FEATURE_VALUE`/`GDX_HNF_NORMALIZATION_PARAM`). It assembles a per-person vector from
-every perspective with real operationalized data today (Ψ psychometrics, Φ physiology),
-normalizes it (z-score/min-max/robust) against that one run's own frozen parameters, and flags
-missing data explicitly rather than inventing it — **it never turns a metaphysical category (M)
-into a feature**, matching the source document's own repeated epistemological caveat. Every run
-is an immutable, versioned snapshot; later skills in this folder (F2–F8: latent representations,
-distance/similarity, the Curvature Depth Index, reference baselines, temporal trajectories,
-Knowledge Graph relations, the Virtology layer) will add their own tables on top of it, not
-reopen this one. See `GDX_HUMAN7_DEVELOPMENT_KIT.md` §4 Step 16 / §5 for the full detail.
+This is a from-scratch, project-authored mathematical model defining functions F1–F7 (with an F8,
+the Virtology application layer, still unbuilt) over a per-person feature space
+`x(t) = [Ψ, Φ, N, B, A, C, E, M]` — this folder is a different kind of addition than 13–15: not a
+new data-collection domain, but a layer that *reads* folders 2–9 for one study at a time and
+writes its own derived results into its own `GDX_HNF_*` schema, never back into any source table.
+Every run across every layer is immutable and versioned; nothing here is ever recomputed in place.
+
+| Layer | What it computes | Implementing skill(s) |
+|---|---|---|
+| F1 | Assembles and normalizes `x(t)` into `z(t)` (z-score/min-max/robust) | `F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE` (MFS) + `F1_GDX_SKILL_MFS_GRAPH` |
+| F2 | Learns `h(t)` — PCA, an autoencoder, UMAP | `F2_GDX_SKILL_LATENT_REPRESENTATIONS` + `F2_GDX_SKILL_LATENT_REP_GRAPH` |
+| F3 | Distance/similarity between profiles (Euclidean, RMS, Mahalanobis) | `F3_GDX_SKILL_DISTANCE_SIMILARITY_PROFILES` + `_GRAPH` |
+| F4 | The Curvature Depth Index (original-feature-space `CDIx` and latent-space `CDIh`), their comparison, and the three reference bases (personal/population/normative) | `F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS`, `F4_CURV_DEPTH_KPI_LATENT_SPACE`, `F4_CURV_DEPTH_KPI_COMPARE_MODEL`, `F4_REFERENCE_PROFILES` (each + `_GRAPH`) |
+| F5 | A real visual-depth rescaling and Gaussian dip curve from a CDI — and a permanent, schema-enforced refusal to compute a true Riemannian scalar curvature (no manifold/metric/connection exists anywhere in the pipeline) | `F5_GEOMETRIC_CURVATURE` + `_GRAPH` |
+| F6 | A real per-session `CDIx` trajectory, its deltas and discrete velocity, never attributed to a cause | `F6_TEMPORAL_DYNAMICS_PERSON_EVOLUTION` + `_GRAPH` |
+| F7 | Real additive/interaction regressions between perspective composite scores, and a permanent refusal to fit an undefined general nonlinear family | `F7_RELATIONSHIPS_PERSPECTIVES` + `_GRAPH` |
+| — | A consolidated, single-panel overview of every layer above that already has a run for a study | `FINAL_DASHBOARD` |
+
+Every `_GRAPH` skill is read-only — it renders a standalone HTML page from rows its non-`_GRAPH`
+counterpart already wrote, never recomputing a value. `FINAL_DASHBOARD` is the same posture one
+level up: it reads each layer's own latest run (or reports an explicit "not available") and never
+re-normalizes, re-fits, or recomputes anything itself. F8, the Virtology application layer, is
+the one function in the original eight-function design not yet built in this folder (Virtology
+itself lives, separately, in `12.gdx.virtology/`). See `GDX_HUMAN7_DEVELOPMENT_KIT.md` §4 Step 16
+/ §5, and this folder's own `hypotheses_no_fingo.md`, for the full mathematical and per-skill
+detail.
 
 ## 5. Common thread: a single person identity
 
@@ -382,6 +422,6 @@ Several documents repeat, in different ways, the same principles — worth namin
 | Bootstrap a local Firebird database from scratch | `13.onboarding.env/on.bording.txt` |
 | Understand the OT-7 instrument and cross-framework associations | `14.metaphysical.measuring.instrument/OT7_Instrumento_Metafisico.md` |
 | Understand the proposed/implemented environmental & anomalous phenomena schema | `15.environmental.anomalous.phenomena/GDXH7ph_Technical_Specification_for_Environmental_and_Anomalous_Phenomena.md` |
-| Understand the mathematical-model layer (feature space, and later F2-F8) | `16.hypotheses.non.fingo/.claude/skills/F1_GDX_SKILL_MULTIDIMENSIONAL_FEATURE_SPACE/SKILL.md` |
+| Understand the mathematical-model layer (feature space/latent/distance/CDI/curvature/trajectories/relationships, F1-F7 built) | `16.hypotheses.non.fingo/hypotheses_no_fingo.md` + `GDX_HUMAN7_DEVELOPMENT_KIT.md` §4 Step 16 / §5 |
 | Run any automation | the specific skill's `SKILL.md`, inside `<folder>/.claude/skills/<name>/` |
 | Get the full engineering reference (every skill, every schema) | `GDX_HUMAN7_DEVELOPMENT_KIT.md` |
