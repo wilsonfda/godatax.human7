@@ -63,9 +63,16 @@ every step either skips cleanly or asks before overwriting anything:
      aborts the whole script over it. See Part C below for running that
      skill yourself if it gets skipped.
 
-  7. Generate CLAUDE.md
-     Moves into the cloned project, prints a short welcome message, then
-     runs `claude -p "/init"` to generate the project's own CLAUDE.md.
+  7. Welcome message
+     Moves into the cloned project and prints a short welcome message.
+
+  8. Create the "GoDataX Link" Desktop shortcut
+     Creates (or overwrites) a shortcut named "GoDataX Link" on your
+     Desktop that opens a command prompt already cd'd into the cloned
+     project folder. Double-click it any time you want a terminal there --
+     from it, run `claude` yourself, and then `/init` to generate the
+     project's own CLAUDE.md. This is the one manual step left after the
+     script exits.
 
 
 B) Creating your Neo4j AuraDB Free instance (step 6 above)
@@ -100,7 +107,15 @@ and waits.
 C) After the script finishes
 ------------------------------
 
-  1. Only if step 6 skipped it: run GDX_SKILL_CREATE_SPU_AGENT yourself
+  1. Open the "GoDataX Link" Desktop shortcut and generate CLAUDE.md
+     Double-click it -- it opens a command prompt already cd'd into the
+     cloned project folder. From there, run:
+       claude
+       /init
+     (or non-interactively: `claude -p "/init"`) to generate the project's
+     own CLAUDE.md.
+
+  2. Only if step 6 skipped it: run GDX_SKILL_CREATE_SPU_AGENT yourself
      Step 6 above already runs this skill for you once the Neo4j
      connection is confirmed working. If it printed a warning instead
      (missing value in the credentials file, no Node.js on PATH, or the
@@ -116,7 +131,7 @@ C) After the script finishes
      console steps by hand. See
      9.knowledge.graph/.claude/skills/GDX_SKILL_CREATE_SPU_AGENT/SKILL.md.
 
-  2. Load your first study's data
+  3. Load your first study's data
      Once the environment is up, see
      0.new.instrument/New_Instrument_Onboarding_Process.md to bring in a
      new study's instruments, participants, and answers.

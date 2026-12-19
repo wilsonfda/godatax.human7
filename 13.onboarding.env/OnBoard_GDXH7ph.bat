@@ -23,6 +23,13 @@ REM moved/copied together as a pair.
 REM
 REM %* forwards any arguments this .bat was called with (e.g. -TargetDir)
 REM straight through to the .ps1.
+REM
+REM OnBoard_GDXH7ph.ps1's own last step creates a "GoDataX Link" shortcut
+REM on the Desktop that opens a command prompt already cd'd into the
+REM installed project folder -- that is the hand-off back to the project,
+REM not anything chained automatically here (a separate powershell.exe
+REM process launched from this .bat has no reliable way to hand control
+REM back to an interactive `claude` session once it exits).
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0OnBoard_GDXH7ph.ps1" %*
 

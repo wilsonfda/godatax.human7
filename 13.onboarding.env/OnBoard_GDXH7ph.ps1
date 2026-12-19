@@ -1,7 +1,10 @@
 <#
 .SYNOPSIS
   Onboarding bootstrap (plain script, not a Claude Code skill): installs the
-  Claude Code CLI, logs in, clones godatax.human7, and runs /init inside it.
+  Claude Code CLI, logs in, clones godatax.human7, and finishes by creating
+  a "GoDataX Link" Desktop shortcut that opens a command prompt already
+  cd'd into the cloned project, ready for you to run `claude` and `/init`
+  yourself.
 
 .DESCRIPTION
   Mirrors the first few manual steps already written down in
@@ -50,20 +53,25 @@
     7) cd into the cloned project (for good -- this is a real Set-Location,
        not a Push-Location/Pop-Location pair, so the session's current
        directory stays at $TargetDir after this script finishes instead of
-       reverting to wherever it was launched from), print an English welcome
-       message ("Welcome to GoDataX Human7ph!"), then run the built-in /init
-       command (claude -p "/init") there to generate its CLAUDE.md.
-    8) Hand off to a real, interactive `claude` session, still inside
-       $TargetDir -- the prompt you end up at is the Claude Code session
-       itself, already sitting in the project folder you just confirmed in
-       step 4, ready to keep working. Ends only when you exit that session.
+       reverting to wherever it was launched from) and print an English
+       welcome message ("Welcome to GoDataX Human7ph!").
+    8) Create (or overwrite) a "GoDataX Link" shortcut on the Desktop that
+       opens cmd.exe already cd'd into $TargetDir -- a `cmd.exe /K cd /d
+       "$TargetDir"` shortcut, safe to double-click any number of times.
+       This is the hand-off point back to the project: open that shortcut
+       whenever you want a terminal there, and run `claude` (then `/init`,
+       to generate CLAUDE.md) yourself. An earlier version of this script
+       tried to chain an interactive `claude` session automatically from
+       OnBoard_GDXH7ph.bat right after this one exits, but that depends on
+       timing between two separate processes this script has no control
+       over and proved unreliable in practice -- the shortcut has no such
+       dependency.
 
-  Login (step 3), Neo4j (step 6) and /init (step 7) all require your own
-  input -- login and /init talk to Anthropic's servers and, for login, open
-  a real browser window to complete the sign-in; Neo4j needs you to create
-  the account and instance yourself. This script cannot finish those steps
-  silently without you, except login when ANTHROPIC_API_KEY is already set.
-  Step 8 is interactive by design -- the whole point of this script.
+  Login (step 3) and Neo4j (step 6) require your own input -- login talks to
+  Anthropic's servers and opens a real browser window to complete the
+  sign-in; Neo4j needs you to create the account and instance yourself.
+  This script cannot finish those steps silently without you, except login
+  when ANTHROPIC_API_KEY is already set.
 
 .PARAMETER TargetDir
   Where to clone the project. Defaults to a "GoDataX\GDX_HUMAN7" folder next
@@ -485,42 +493,72 @@ else {
 }
 
 # ---------------------------------------------------------------------------
-# 7) cd into the cloned project and run /init to generate its CLAUDE.md.
-#    There is no standalone "claude init" CLI subcommand (see
-#    https://code.claude.com/docs/en/cli-reference) -- /init is a built-in
-#    slash command, run here non-interactively via `claude -p "/init"`.
-#    --permission-mode acceptEdits lets it write CLAUDE.md without a human
-#    answering a permission prompt that can't appear in this non-interactive
-#    run, without going as far as skipping every permission check.
-#
-#    Set-Location here (not Push-Location/Pop-Location) is deliberate: the
-#    whole point is that the prompt/cursor ends up sitting in $TargetDir --
-#    the same folder the user just confirmed/chose for the setup -- for the
-#    rest of this script AND after it exits, instead of snapping back to
-#    wherever this script happened to be launched from.
+# 7) cd into the cloned project (for good -- this is a real Set-Location,
+#    not a Push-Location/Pop-Location pair, so the session's current
+#    directory stays at $TargetDir after this script finishes instead of
+#    reverting to wherever it was launched from) and show the welcome
+#    message.
 # ---------------------------------------------------------------------------
-Write-Step "Running /init inside `"$TargetDir`" ..."
+Write-Step 'Finishing up...'
 Set-Location $TargetDir
 
 Write-Host ''
 Write-Host 'Welcome to GoDataX Human7ph!' -ForegroundColor Green
 Write-Host ''
-claude -p --permission-mode acceptEdits '/init'
-
-Write-Step 'Done.'
 Write-Host "Project ready at `"$TargetDir`"."
 Write-Host ("See on.bording.txt in this same folder for the remaining manual steps this script does not " +
             "cover (configuring the Neo4j Agent/prompt instructions, etc.).")
 
 # ---------------------------------------------------------------------------
-# 8) Hand off to an interactive Claude Code session, right here in
-#    $TargetDir. This matters even when this script was launched by
-#    double-clicking OnBoard_GDXH7ph.bat: that .bat runs this .ps1 in its
-#    own separate powershell.exe process, so the Set-Location above only
-#    outlives this script when it is run directly from an existing
-#    PowerShell window -- launching `claude` itself here, before this
-#    process would otherwise exit, is what actually puts a live, usable
-#    prompt in $TargetDir in both cases.
+# 8) Create a "GoDataX Link" desktop shortcut that opens a command prompt
+#    already cd'd into $TargetDir. This is the reliable hand-off point back
+#    to the project folder: chaining an interactive `claude` session (and
+#    then `claude -p "/init"`) automatically after this script exits turned
+#    out not to work reliably when launched via OnBoard_GDXH7ph.bat (a
+#    separate powershell.exe process the .bat has no live control over once
+#    it exits) -- a desktop shortcut the user double-clicks themselves,
+#    whenever they want, has no such dependency on script-to-script timing.
+#    `cmd.exe /K cd /d "..."` both sets the window's WorkingDirectory AND
+#    explicitly cd's there on startup (belt-and-suspenders against any
+#    AutoRun registry script that might otherwise override the starting
+#    directory); /K keeps the window open with a live prompt afterward.
+#    Safe to re-run: WScript.Shell's CreateShortcut()/Save() overwrites an
+#    existing .lnk at the same path rather than erroring or duplicating it.
 # ---------------------------------------------------------------------------
-Write-Step "Starting an interactive Claude Code session in `"$TargetDir`" ..."
-claude
+Write-Step 'Creating the "GoDataX Link" desktop shortcut...'
+try {
+  $desktopPath = [Environment]::GetFolderPath('Desktop')
+  $shortcutPath = Join-Path $desktopPath 'GoDataX Link.lnk'
+  # Lives inside the just-cloned project (13.onboarding.env\GoDataX_H7.ico),
+  # not referenced by a fixed absolute path, so the shortcut's icon still
+  # resolves correctly regardless of which $TargetDir this run used.
+  $iconPath = Join-Path $TargetDir '13.onboarding.env\GoDataX_H7.ico'
+
+  $wshShell = New-Object -ComObject WScript.Shell
+  $shortcut = $wshShell.CreateShortcut($shortcutPath)
+  $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\cmd.exe'
+  $shortcut.Arguments = "/K cd /d `"$TargetDir`""
+  $shortcut.WorkingDirectory = $TargetDir
+  $shortcut.Description = 'Open a command prompt in the GoDataX Human7 project folder'
+  if (Test-Path $iconPath) {
+    $shortcut.IconLocation = "$iconPath,0"
+  }
+  else {
+    Write-Warning "Icon not found at `"$iconPath`" -- shortcut will use cmd.exe's default icon instead."
+  }
+  $shortcut.Save()
+  Write-Host "Created `"$shortcutPath`"."
+  Write-Host ("Double-click `"GoDataX Link`" on your Desktop any time to open a command prompt " +
+              "already in `"$TargetDir`" -- from there, run ``claude`` and then ``/init`` yourself " +
+              "to generate CLAUDE.md.")
+}
+catch {
+  Write-Warning ("Could not create the desktop shortcut ($($_.Exception.Message)). " +
+                 "Open a command prompt yourself and `"cd /d `"`"$TargetDir`"`"`" to continue from there.")
+}
+
+Write-Host ''
+Read-Host 'Press Enter to exit the installer'
+
+Write-Step 'Exiting the installer...'
+exit 0
