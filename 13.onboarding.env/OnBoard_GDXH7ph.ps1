@@ -47,15 +47,23 @@
        up the Aura Agent. Any failure along the way (missing values, no
        Node.js, connection failure) just warns and skips the rest of this
        sub-step; it never aborts the whole script over it.
-    7) cd into the cloned project, print an English welcome message
-       ("Welcome to GoDataX Human7ph!"), then run the built-in /init command
-       (claude -p "/init") there to generate its CLAUDE.md.
+    7) cd into the cloned project (for good -- this is a real Set-Location,
+       not a Push-Location/Pop-Location pair, so the session's current
+       directory stays at $TargetDir after this script finishes instead of
+       reverting to wherever it was launched from), print an English welcome
+       message ("Welcome to GoDataX Human7ph!"), then run the built-in /init
+       command (claude -p "/init") there to generate its CLAUDE.md.
+    8) Hand off to a real, interactive `claude` session, still inside
+       $TargetDir -- the prompt you end up at is the Claude Code session
+       itself, already sitting in the project folder you just confirmed in
+       step 4, ready to keep working. Ends only when you exit that session.
 
   Login (step 3), Neo4j (step 6) and /init (step 7) all require your own
   input -- login and /init talk to Anthropic's servers and, for login, open
   a real browser window to complete the sign-in; Neo4j needs you to create
   the account and instance yourself. This script cannot finish those steps
   silently without you, except login when ANTHROPIC_API_KEY is already set.
+  Step 8 is interactive by design -- the whole point of this script.
 
 .PARAMETER TargetDir
   Where to clone the project. Defaults to a "GoDataX\GDX_HUMAN7" folder next
@@ -484,20 +492,35 @@ else {
 #    --permission-mode acceptEdits lets it write CLAUDE.md without a human
 #    answering a permission prompt that can't appear in this non-interactive
 #    run, without going as far as skipping every permission check.
+#
+#    Set-Location here (not Push-Location/Pop-Location) is deliberate: the
+#    whole point is that the prompt/cursor ends up sitting in $TargetDir --
+#    the same folder the user just confirmed/chose for the setup -- for the
+#    rest of this script AND after it exits, instead of snapping back to
+#    wherever this script happened to be launched from.
 # ---------------------------------------------------------------------------
 Write-Step "Running /init inside `"$TargetDir`" ..."
-Push-Location $TargetDir
-try {
-  Write-Host ''
-  Write-Host 'Welcome to GoDataX Human7ph!' -ForegroundColor Green
-  Write-Host ''
-  claude -p --permission-mode acceptEdits '/init'
-}
-finally {
-  Pop-Location
-}
+Set-Location $TargetDir
+
+Write-Host ''
+Write-Host 'Welcome to GoDataX Human7ph!' -ForegroundColor Green
+Write-Host ''
+claude -p --permission-mode acceptEdits '/init'
 
 Write-Step 'Done.'
 Write-Host "Project ready at `"$TargetDir`"."
 Write-Host ("See on.bording.txt in this same folder for the remaining manual steps this script does not " +
             "cover (configuring the Neo4j Agent/prompt instructions, etc.).")
+
+# ---------------------------------------------------------------------------
+# 8) Hand off to an interactive Claude Code session, right here in
+#    $TargetDir. This matters even when this script was launched by
+#    double-clicking OnBoard_GDXH7ph.bat: that .bat runs this .ps1 in its
+#    own separate powershell.exe process, so the Set-Location above only
+#    outlives this script when it is run directly from an existing
+#    PowerShell window -- launching `claude` itself here, before this
+#    process would otherwise exit, is what actually puts a live, usable
+#    prompt in $TargetDir in both cases.
+# ---------------------------------------------------------------------------
+Write-Step "Starting an interactive Claude Code session in `"$TargetDir`" ..."
+claude
