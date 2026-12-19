@@ -42,6 +42,10 @@ every step either skips cleanly or asks before overwriting anything:
      which creates GoDataX7Hph.gdb directly in this folder
      (13.onboarding.env) via GDS32.DLL -- no Firebird Server, no
      node-firebird. Skipped if that file already exists.
+     Before that, the script installs Node.js LTS (via winget) if it is not
+     on PATH, because the account-registration check that every skill runs
+     first needs it. Your Claude account e-mail must be registered at
+     GoDataX.Com, and you must be online.
 
   6. Neo4j account and instance setup (manual -- see Part B below)
      Opens https://neo4j.com/ in your browser and pauses, waiting for you

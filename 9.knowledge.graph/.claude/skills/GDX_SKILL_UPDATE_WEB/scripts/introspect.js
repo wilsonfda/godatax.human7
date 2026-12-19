@@ -84,8 +84,7 @@ async function getPrimaryKey(db, tableName) {
 }
 
 /** Columns + primary key for one table, read from whichever connection is
- * passed in -- call once against the LOCAL db; the web db is assumed to
- * share the same schema (both are built from the same DDL script). */
+ * passed in -- only ever the LOCAL db. */
 async function describeTable(db, tableName) {
   const [columns, primaryKey] = await Promise.all([getColumns(db, tableName), getPrimaryKey(db, tableName)]);
   if (columns.length === 0) throw new Error(`Table ${tableName} not found (or has no columns) on this connection`);
@@ -93,32 +92,4 @@ async function describeTable(db, tableName) {
   return { name: tableName, columns, primaryKey };
 }
 
-async function tableExists(db, tableName) {
-  const rows = await query(db, 'SELECT 1 FROM RDB$RELATIONS WHERE RDB$RELATION_NAME = ?', [tableName]);
-  return rows.length > 0;
-}
-
-/** Builds (never executes) the CREATE TABLE statement that would mirror
- * `tableName` on another connection, from LOCAL's own columns + primary key
- * -- same live-introspection spirit as GDX_SKILL_GODATAX_HUMAN7_BY_SPU's
- * Neo4j export ("never hand-map a table"), applied here to DDL instead of a
- * graph write. Deliberately mirrors columns + PK + NOT NULL only -- never
- * FKs, CHECK constraints, DEFAULTs, sequences or triggers: those can
- * reference other tables/objects in an order this single-table helper has
- * no way to get right, and a plain upsert never needs a DEFAULT or trigger
- * to behave correctly (every column is always sent explicitly). A table
- * that genuinely needs its full constraint set on the web side should get
- * it from a real migration/DDL artifact instead (see
- * 10.gdx.machine.learning/artifacts/apply_ml_results_ddl.js for that
- * pattern) -- this is a safety-net for an otherwise-missing plain table, not
- * a schema-migration tool. */
-function buildCreateTableSQL(tableName, columns, primaryKey) {
-  const colDefs = columns.map((c) => `${c.name} ${columnTypeDDL(c)}${c.notNull ? ' NOT NULL' : ''}`);
-  // Unnamed PRIMARY KEY (Firebird auto-names the constraint) -- a hand-built
-  // "PK_<table>" name can exceed Firebird 2.5's 31-byte identifier limit for
-  // a long table name (e.g. PK_GDX_HNF_RELMODEL_TERM_FEATURE is 33 bytes).
-  colDefs.push(`PRIMARY KEY (${primaryKey.join(', ')})`);
-  return `CREATE TABLE ${tableName} (\n  ${colDefs.join(',\n  ')}\n)`;
-}
-
-module.exports = { query, listTables, describeTable, columnTypeDDL, tableExists, buildCreateTableSQL };
+module.exports = { query, listTables, describeTable, getColumns, columnTypeDDL };

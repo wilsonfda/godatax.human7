@@ -3,7 +3,7 @@
  * 0.new.instrument .. 16.hypotheses.non.fingo). Before a skill does its real
  * work, it calls assertAccountRegistered() here to confirm the email of the
  * Claude Code account logged in on this machine has a row in
- * GDX_EAD_USERS.EMAIL on the shared firebird.godatax.com database.
+ * GDX_EAD_USERS.EMAIL on the GoDataX.Com portal.
  *
  * Centralized here instead of duplicated per skill -- see
  * GDX_HUMAN7_DEVELOPMENT_KIT.md, "Account registration gate", for why.
@@ -12,18 +12,17 @@
  *  - email found in GDX_EAD_USERS      -> resolves, caller proceeds.
  *  - email not found in GDX_EAD_USERS  -> throws AccountNotRegisteredError
  *    (register at the GoDataX.Com portal).
- *  - firebird.godatax.com unreachable  -> throws NoInternetConnectionError.
+ *  - godatax.com unreachable           -> throws NoInternetConnectionError.
  *  - local Claude account email can't be determined (missing/unparseable
  *    ~/.claude.json, or not logged in) -> throws AccountEmailUnknownError.
  *
- * Reuses the same GDX_WEB_FB_* credential that
- * 9.knowledge.graph/.claude/skills/GDX_SKILL_UPDATE_WEB/scripts/sync_web.js
- * already uses to reach firebird.godatax.com -- export those as real
- * environment variables before running any skill (see .env.example here),
- * same as that skill already requires.
+ * The lookup goes through https://godatax.com/ead/api/check_account.php, NOT
+ * straight to the database: this file runs on every person's machine, so it
+ * must never need a database credential. No environment variables and no npm
+ * packages are required (Node 18+, built-in fetch). GDX_ACCOUNT_GATE_URL can
+ * point it at another address for testing.
  *
- * The same connection used to check EMAIL also brings back GDX_EAD_USERS.ID_USER
- * for that row (one round trip, not two) and stores it in
+ * The same request also brings back GDX_EAD_USERS.ID_USER and stores it in
  * _shared/current_user.js (setCurrentUserId()) -- every skill in this repo
  * reads "who is running this" from that shared module (getCurrentUserId())
  * instead of re-querying GDX_EAD_USERS itself. assertAccountRegistered() also
@@ -31,7 +30,7 @@
  *
  * Node-only, by design -- Python/PowerShell entry scripts in this repo
  * shell out to this file (`node check_account_registration.js`) rather than
- * reimplementing the Firebird lookup in a second language. CLI exit codes:
+ * reimplementing the lookup in a second language. CLI exit codes:
  *   0 registered / 2 not registered / 3 no connection / 4 email unknown / 1 other error.
  * On exit code 0, the resolved ID_USER is also printed to stdout (and nothing
  * else), so a shell-out caller in another language can capture it directly.
@@ -40,44 +39,14 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const Firebird = require('node-firebird');
 const { setCurrentUserId, getCurrentUserId } = require('../current_user');
 
 class AccountNotRegisteredError extends Error {}
 class NoInternetConnectionError extends Error {}
 class AccountEmailUnknownError extends Error {}
 
-function requireEnv(name) {
-  const v = process.env[name];
-  if (!v || !v.trim()) {
-    throw new Error(
-      `Missing required environment variable ${name} -- see _shared/account_gate/.env.example ` +
-      `(same GDX_WEB_FB_* credential GDX_SKILL_UPDATE_WEB already uses; export it as a real environment variable)`
-    );
-  }
-  return v;
-}
-
-function connectionOptions() {
-  return {
-    host: requireEnv('GDX_WEB_FB_HOST'),
-    port: Number(requireEnv('GDX_WEB_FB_PORT')),
-    database: requireEnv('GDX_WEB_FB_DATABASE'),
-    user: requireEnv('GDX_WEB_FB_USER'),
-    password: requireEnv('GDX_WEB_FB_PASSWORD'),
-    // firebird.godatax.com (firebird45-farm1.kinghost.net) only offers Legacy_Auth for this
-    // account -- without pinning this, node-firebird's default SRP/SRP256 auto-negotiation
-    // stalls past connect (the TCP socket opens, the wire-protocol handshake never completes)
-    // instead of failing fast, which this module's own withTimeout() then misreports as
-    // NoInternetConnectionError. Pinning it here (instead of auto-negotiating) is what makes
-    // that distinction correct for this specific server.
-    pluginName: Firebird.AUTH_PLUGIN_LEGACY,
-    lowercase_keys: false,
-    role: null,
-    pageSize: 4096,
-    blobAsText: true,
-  };
-}
+const GATE_URL = process.env.GDX_ACCOUNT_GATE_URL || 'https://godatax.com/ead/api/check_account.php';
+const REQUEST_TIMEOUT_MS = 20000;
 
 function readLocalAccountEmail() {
   const configPath = path.join(os.homedir(), '.claude.json');
@@ -104,90 +73,69 @@ function readLocalAccountEmail() {
   return String(email).trim();
 }
 
-function attach(options) {
-  return new Promise((resolve, reject) => {
-    Firebird.attach(options, (err, db) => (err ? reject(err) : resolve(db)));
-  });
-}
-
-function query(db, sql, params) {
-  return new Promise((resolve, reject) => {
-    db.query(sql, params || [], (err, result) => (err ? reject(err) : resolve(result)));
-  });
-}
-
-function detach(db) {
-  return new Promise((resolve) => db.detach(() => resolve()));
-}
-
-const NETWORK_ERROR_CODES = new Set([
-  'ENOTFOUND',
-  'ECONNREFUSED',
-  'ETIMEDOUT',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'EAI_AGAIN',
-]);
-
-function isNetworkError(err) {
-  return NETWORK_ERROR_CODES.has(err.code) || /network|timeout|unreachable/i.test(err.message || '');
-}
-
-const CONNECT_TIMEOUT_MS = 10000;
-
-function withTimeout(promise, ms) {
-  let timer;
-  promise.catch(() => {}); // avoid an unhandled rejection if the timeout wins the race below
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(Object.assign(new Error('connect timed out'), { code: 'ETIMEDOUT' })), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
 async function assertAccountRegistered() {
   const email = readLocalAccountEmail();
 
-  let db;
+  let status;
+  let text;
   try {
-    db = await withTimeout(attach(connectionOptions()), CONNECT_TIMEOUT_MS);
+    const res = await fetch(GATE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    status = res.status;
+    text = await res.text();
   } catch (err) {
-    if (isNetworkError(err)) {
-      throw new NoInternetConnectionError(
-        `Sem conexao com a internet (ou com firebird.godatax.com) -- nao foi possivel verificar o cadastro ` +
-        `de "${email}" em GDX_EAD_USERS. Verifique sua conexao e tente novamente.`
-      );
-    }
-    throw err;
+    const detail = (err.cause && (err.cause.code || err.cause.message)) || err.message;
+    throw new NoInternetConnectionError(
+      `Sem conexao com a internet (ou com godatax.com) -- nao foi possivel verificar o cadastro ` +
+      `de "${email}". Verifique sua conexao e tente novamente. (${detail})`
+    );
   }
 
+  let data = null;
   try {
-    const rows = await query(db, 'SELECT FIRST 1 ID_USER, EMAIL FROM GDX_EAD_USERS WHERE UPPER(EMAIL) = UPPER(?)', [email]);
-    if (!rows || rows.length === 0) {
-      throw new AccountNotRegisteredError(
-        `O email "${email}" (conta Claude logada nesta maquina) nao possui cadastro em GDX_EAD_USERS. ` +
-        `Faca o registro no portal GoDataX.Com antes de rodar esta skill.`
-      );
-    }
-    const idUser = rows[0].ID_USER;
-    setCurrentUserId(idUser);
-    return idUser;
-  } finally {
-    await detach(db);
+    data = JSON.parse(text);
+  } catch (_) {
+    // not JSON (e.g. an HTML error page) -- handled just below
   }
+  if (status === 429) {
+    throw new Error('Muitas verificacoes de cadastro a partir desta rede. Tente novamente mais tarde.');
+  }
+  if (!data || data.ok !== true || typeof data.registered !== 'boolean') {
+    throw new Error(
+      `O servico de verificacao de cadastro (${GATE_URL}) respondeu com erro: HTTP ${status}` +
+      `${data && data.error ? ` (${data.error})` : ''}. Tente novamente mais tarde.`
+    );
+  }
+  if (!data.registered) {
+    throw new AccountNotRegisteredError(
+      `O email "${email}" (conta Claude logada nesta maquina) nao possui cadastro em GDX_EAD_USERS. ` +
+      `Faca o registro no portal GoDataX.Com antes de rodar esta skill.`
+    );
+  }
+  if (!Number.isInteger(data.id_user)) {
+    throw new Error('O servico de verificacao de cadastro nao devolveu o ID do usuario.');
+  }
+  setCurrentUserId(data.id_user);
+  return data.id_user;
 }
 
 if (require.main === module) {
+  // Sets process.exitCode instead of calling process.exit(): on Windows, exiting
+  // while fetch() is still closing its socket can crash Node with a wrong exit code.
   assertAccountRegistered()
     .then((idUser) => {
       process.stdout.write(`${idUser}\n`);
-      process.exit(0);
     })
     .catch((err) => {
       process.stderr.write(`${err.message}\n`);
-      if (err instanceof AccountNotRegisteredError) process.exit(2);
-      if (err instanceof NoInternetConnectionError) process.exit(3);
-      if (err instanceof AccountEmailUnknownError) process.exit(4);
-      process.exit(1);
+      if (err instanceof AccountNotRegisteredError) process.exitCode = 2;
+      else if (err instanceof NoInternetConnectionError) process.exitCode = 3;
+      else if (err instanceof AccountEmailUnknownError) process.exitCode = 4;
+      else process.exitCode = 1;
     });
 }
 

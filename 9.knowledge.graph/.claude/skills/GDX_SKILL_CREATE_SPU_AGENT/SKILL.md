@@ -5,7 +5,7 @@ description: Guides creating (or confirming) the Neo4j Aura Agent for GDX_HUMAN7
 
 # GDX_SKILL_CREATE_SPU_AGENT
 
-Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on `firebird.godatax.com` (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `firebird.godatax.com` unreachable stops with a no-connection error.
+Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on GoDataX.Com (`check_account.php`) (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `godatax.com` unreachable stops with a no-connection error.
 
 Mirrors step "1.e" of `13.onboarding.env/on.bording.txt` ("Clique em Agents, informe o Nome,
 Description e no prompt instruction coloque as instrucoes encontradas em

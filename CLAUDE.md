@@ -102,13 +102,9 @@ NEO4J_USERNAME=
 NEO4J_PASSWORD=
 NEO4J_DATABASE=
 
-# Firebird web target (firebird.godatax.com) — GDX_SKILL_UPDATE_WEB, and now required by every
-# skill's entry script via the account registration gate (_shared/account_gate/)
-GDX_WEB_FB_HOST=firebird.godatax.com
-GDX_WEB_FB_PORT=3050
-GDX_WEB_FB_DATABASE=/firebird/godatax.gdb
-GDX_WEB_FB_USER=
-GDX_WEB_FB_PASSWORD=
+# Web database: no variables. Nothing in this repo may hold its password. The account gate asks
+# https://godatax.com/ead/api/check_account.php; GDX_SKILL_UPDATE_WEB uses api/sync.php with a
+# personal, revocable key kept outside the repo (scripts/create_sync_token.js).
 ```
 
 Only `.env.example` is committed; `.env` is gitignored everywhere (pattern has no leading slash,
@@ -131,8 +127,8 @@ so it matches at any depth — every skill's own `.env`). `.gitignore` also excl
 - **Account registration gate.** Every skill's entry script (folders 0-16) calls the shared
   `_shared/account_gate/check_account_registration.js` before doing real work: it checks whether
   the logged-in Claude Code account's email (`~/.claude.json` -> `oauthAccount.emailAddress`) has
-  a row in `GDX_EAD_USERS.EMAIL` on the shared `firebird.godatax.com` database. Not registered ->
-  the skill stops and tells the user to register at the GoDataX.Com portal; `firebird.godatax.com`
+  a row in `GDX_EAD_USERS.EMAIL`, through `godatax.com/ead/api/check_account.php`. Not registered ->
+  the skill stops and tells the user to register at the GoDataX.Com portal; `godatax.com`
   unreachable -> the skill stops with a "no internet connection" error. See
   `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11 for the full design.
 - **Filled-in participant questionnaires are never committed** — only `intake.json` and the SQL

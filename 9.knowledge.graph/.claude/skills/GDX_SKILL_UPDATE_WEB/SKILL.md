@@ -5,7 +5,7 @@ description: Pushes EVERY table in the local GODATAX7HPH.GDB (13.onboarding.env)
 
 # GDX_SKILL_UPDATE_WEB
 
-Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on `firebird.godatax.com` (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `firebird.godatax.com` unreachable stops with a no-connection error.
+Before doing any real work, this skill checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on GoDataX.Com (`check_account.php`) (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) — not registered tells you to register at the GoDataX.Com portal, and `godatax.com` unreachable stops with a no-connection error.
 
 The project authors its data **locally**, in `13.onboarding.env/GODATAX7HPH.GDB`. This skill is
 the one-way push that keeps the shared web database (`firebird.godatax.com`) in sync with that
@@ -69,9 +69,11 @@ wrong guess would corrupt the confirmation count.
 ```
 cd 9.knowledge.graph/.claude/skills/GDX_SKILL_UPDATE_WEB/scripts
 npm install                      # once: installs node-firebird
-# copy ../.env.example to ../.env and fill in GDX_WEB_FB_PASSWORD
-# (and GDX_LOCAL_FB_PASSWORD if this machine's local db isn't the default
+# copy ../.env.example to ../.env (GDX_LOCAL_FB_PASSWORD: only change it if this machine's local db isn't the default
 # SYSDBA/masterkey from GDX_SKILL_UP_FIREBIRD_DB) -- never commit the real .env
+
+node create_sync_token.js <your-name>   # once per person: saves your key in ~/.gdx/sync_token and
+                                       # prints the line the administrator adds on the server
 
 node sync_web.js --dry-run                              # counts only, writes nothing
 node sync_web.js --tables=GDX_PSY_INSTRUMENT,GDX_PSY_VARIABLE   # scoped real run
@@ -89,18 +91,22 @@ printed as `SKIPPED` with the reason. A totals line follows the per-table breakd
   the column-shape check that decides the upsert rule per table
 - `scripts/introspect.js` -- `listTables` discovers every non-system table from the local
   connection's `RDB$RELATIONS` catalog; `describeTable` reads a table's columns (with BLOB
-  detection) and primary key from `RDB$` (both databases are assumed to share the same schema,
-  since the web database was built from the same DDL)
+  detection) and primary key from the local `RDB$`
+- `scripts/web_client.js` -- the only code that talks to the web side: HTTPS requests to
+  `ead/api/sync.php`, in batches, with retries
+- `scripts/create_sync_token.js` -- creates your personal sync key
 - `scripts/origin.js` -- resolves the run's origin IP (`GDX_SYNC_ORIGIN_IP` override, or
   `api.ipify.org`/`icanhazip.com`)
-- `scripts/sync_web.js` -- connects to both databases, discovers tables, applies the per-table
-  upsert rule, prints the summary; supports `--dry-run` and `--tables=T1,T2,...`
+- `scripts/sync_web.js` -- reads the local database, discovers tables, sends them to the server
+  (which applies the per-table upsert rule), prints the summary; supports `--dry-run` and `--tables=T1,T2,...`
 - `.env.example` -- connection variable template (no secrets)
 - `.env` -- real credentials, gitignored, not committed
 
 ## What it will never do
 
-- **Never hardcodes Firebird credentials.** Both connections come from `.env` only (see
+- **Never holds the web database password.** It stays on the server. `sync.php` accepts no SQL,
+  only upserts/new columns/new tables on `GDX_*` and `DW_*`, and refuses every `GDX_EAD_*` table.
+- **Never hardcodes Firebird credentials.** The local connection comes from `.env` only (see
   `.env.example`), matching the convention already established by
   `GDX_SKILL_GODATAX_HUMAN7_BY_SPU/.env.example` for this repo's other cross-database skill.
 - **Never pulls from the web back to local.** This is a one-way push; local authoring is the only

@@ -382,7 +382,7 @@ async function main() {
     password: requireEnv('GDX_HUMAN_FB_PASSWORD'),
     // Pinned instead of auto-negotiated: harmless against a local Firebird 2.5 database (which
     // only ever speaks Legacy_Auth), and required against a Firebird 3+ target (e.g. this
-    // folder's own account-registration gate's GDX_WEB_FB_* server) that offers this account
+    // project's shared web server) that offers this account
     // only Legacy_Auth -- node-firebird's default SRP/SRP256 negotiation stalls past connect
     // against such a server instead of failing fast. See _shared/account_gate/
     // check_account_registration.js for the same fix, documented in more detail.

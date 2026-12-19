@@ -31,7 +31,8 @@
        up_firebird_db.ps1), which creates the .gdb file directly in
        13.onboarding.env via GDS32.DLL -- no Firebird Server, no
        node-firebird. Skipped (never overwritten) if that .gdb file already
-       exists there.
+       exists there. Before that, installs Node.js LTS (via winget) if it is
+       missing: the account check that every skill runs first needs it.
     6) Neo4j account setup (manual, in your browser): points you at
        on.bording.txt for the step-by-step walkthrough (creating a free
        Neo4j instance and downloading its credentials file into the
@@ -230,7 +231,48 @@ $firebirdDbPath = Join-Path $TargetDir '13.onboarding.env\GoDataX7Hph.gdb'
 if (-not (Test-Path $firebirdSkillScript)) {
   throw "Could not find `"$firebirdSkillScript`" -- is `"$TargetDir`" really a clone of godatax.human7?"
 }
-elseif (Test-Path $firebirdDbPath) {
+
+# Every skill (this one included) first runs the account-registration gate,
+# _shared\account_gate\check_account_registration.js, so Node.js is required here.
+# Older versions of that script also needed the node-firebird package, which is
+# not part of the clone; it is only installed if package.json still asks for it.
+$accountGateDir = Join-Path $TargetDir '_shared\account_gate'
+if (-not (Test-Path (Join-Path $accountGateDir 'package.json'))) {
+  throw "Could not find package.json in `"$accountGateDir`" -- update the clone (git pull) and re-run this script."
+}
+
+if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+  Write-Host 'Node.js not found on PATH -- installing Node.js LTS via winget.'
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    throw ("Node.js is not installed, and winget is not available to install it automatically. " +
+           "Install Node.js LTS manually (https://nodejs.org/) and re-run this script.")
+  }
+  winget install --id OpenJS.NodeJS.LTS -e --silent --accept-package-agreements --accept-source-agreements
+  $env:Path = $env:Path + ';' +
+              [System.Environment]::GetEnvironmentVariable('Path', 'User') + ';' +
+              [System.Environment]::GetEnvironmentVariable('Path', 'Machine')
+  if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
+    throw ("Node.js was installed, but is still not found on PATH in this session. Close this " +
+           "PowerShell window, open a new one, and re-run this script.")
+  }
+}
+
+if (((Get-Content (Join-Path $accountGateDir 'package.json') -Raw) -match 'node-firebird') -and
+    -not (Test-Path (Join-Path $accountGateDir 'node_modules\node-firebird\package.json'))) {
+  Write-Host 'Installing the account gate dependencies (npm install, once)...'
+  Push-Location $accountGateDir
+  try {
+    npm.cmd install --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) {
+      throw "npm install failed (exit $LASTEXITCODE) in `"$accountGateDir`". Check your internet connection and re-run this script."
+    }
+  }
+  finally {
+    Pop-Location
+  }
+}
+
+if (Test-Path $firebirdDbPath) {
   Write-Host "`"$firebirdDbPath`" already exists -- skipping (never overwrites an existing database file silently). Run up_firebird_db.ps1 yourself with -Force if you really want to rebuild it."
 }
 else {

@@ -38,8 +38,8 @@ Before asking the user anything, read:
 Then, **run the read-only catalog check** so the interview can reuse what already exists instead of
 duplicating it. Before doing any real work, both `check_catalog.js` and `validate_intake.py` check
 that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on
-`firebird.godatax.com` (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) --
-not registered tells you to register at the GoDataX.Com portal, and `firebird.godatax.com`
+GoDataX.Com (`check_account.php`) (see `_shared/account_gate/` and `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) --
+not registered tells you to register at the GoDataX.Com portal, and `godatax.com`
 unreachable stops with a no-connection error.
 
 ```
@@ -83,7 +83,7 @@ sensible default only for the fields marked *(optional)*; everything else is req
    - Status: planned / already running / already completed *(STATUS, default `PLANNED`)*
    - `ID_USER_STUDENT` -- **never ask the user this.** `check_catalog.js` already ran the
      account-registration gate in Step 0 and printed `current_user_id` (the logged-in account's
-     `GDX_EAD_USERS.ID_USER`, resolved by `_shared/account_gate` against `firebird.godatax.com`).
+     `GDX_EAD_USERS.ID_USER`, resolved by `_shared/account_gate` through `godatax.com`).
      Copy that value straight into `study.id_user_student` in the intake file. If Step 0 was run
      offline (no catalog check) and you have no `current_user_id`, leave `id_user_student` out of
      the intake (`null`) -- `GDX_SKILL_RECORD_NEW_STUDY` re-runs the same gate at generation time

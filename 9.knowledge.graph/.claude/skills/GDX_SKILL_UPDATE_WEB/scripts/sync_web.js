@@ -1,10 +1,14 @@
 /**
  * GDX_SKILL_UPDATE_WEB -- pushes EVERY local table (discovered live from the
  * local database's RDB$ catalog -- no allowlist, no denylist) from the LOCAL
- * GODATAX7HPH.GDB to the shared firebird.godatax.com database, including
+ * GODATAX7HPH.GDB to the shared web database, including
  * participant-identifying and health data (GDX_PSY_PERSON, evaluations, item
  * responses, GDX_CC_* cardiac-coherence samples, DW_FACT_*, etc.) by
  * explicit instruction -- see tables.js.
+ *
+ * The web side is only ever reached through https://godatax.com/ead/api/sync.php
+ * (web_client.js), with a personal revocable key -- never with a database
+ * password. The row comparison and both upsert modes below run on the server.
  *
  * Two upsert modes, decided per table by column shape (tables.js
  * isConfirmationTable), not by name:
@@ -12,16 +16,17 @@
  *    the row doesn't exist on the web yet, update any column that differs.
  *  - Tables carrying NUMBER_CONFIRMATIONS + CONFIRMATION_BY: same content
  *    upsert, PLUS the confirmation pair follows a separate rule -- see
- *    syncConfirmationRow(). NUMBER_CONFIRMATIONS only increments when this
+ *    upsert() in sync.php. NUMBER_CONFIRMATIONS only increments when this
  *    run's origin IP differs from the IP already recorded in
  *    CONFIRMATION_BY; the same origin confirming again leaves the count
  *    untouched (it still gets any content changes, just not +1).
  */
 
 const Firebird = require('node-firebird');
-const { describeTable, tableExists, buildCreateTableSQL } = require('./introspect');
+const { describeTable, columnTypeDDL } = require('./introspect');
 const { listTables, isConfirmationTable } = require('./tables');
 const { resolveOriginIp } = require('./origin');
+const { readToken, getWebColumns, createTable, addColumn, upsertRows } = require('./web_client');
 const { assertAccountRegistered, AccountNotRegisteredError, NoInternetConnectionError, AccountEmailUnknownError } = require('../../../../../_shared/account_gate/check_account_registration');
 
 function requireEnv(name) {
@@ -33,7 +38,7 @@ function requireEnv(name) {
 }
 
 function connectionOptions(prefix) {
-  const options = {
+  return {
     host: requireEnv(`${prefix}_HOST`),
     port: Number(requireEnv(`${prefix}_PORT`)),
     database: requireEnv(`${prefix}_DATABASE`),
@@ -44,16 +49,6 @@ function connectionOptions(prefix) {
     pageSize: 4096,
     blobAsText: true,
   };
-  if (prefix === 'GDX_WEB_FB') {
-    // firebird.godatax.com (firebird45-farm1.kinghost.net) only offers Legacy_Auth for this
-    // account -- without pinning this, node-firebird's default SRP/SRP256 auto-negotiation
-    // fails against it. Same fix already applied in
-    // _shared/account_gate/check_account_registration.js and in every
-    // 16.hypotheses.non.fingo Firebird-connecting script. GDX_LOCAL_FB_* is deliberately left
-    // alone -- this account's auth requirement is specific to the web target.
-    options.pluginName = Firebird.AUTH_PLUGIN_LEGACY;
-  }
-  return options;
 }
 
 function attach(options) {
@@ -70,14 +65,6 @@ function query(db, sql, params) {
 
 function detach(db) {
   return new Promise((resolve) => db.detach(() => resolve()));
-}
-
-function looseEqual(a, b) {
-  if (a === null || a === undefined) return b === null || b === undefined;
-  if (b === null || b === undefined) return false;
-  if (a instanceof Date || b instanceof Date) return new Date(a).getTime() === new Date(b).getTime();
-  if (typeof a === 'string' || typeof b === 'string') return String(a).trim() === String(b).trim();
-  return a === b;
 }
 
 function quoteIdentList(names) {
@@ -99,161 +86,86 @@ async function selectBatch(db, table, columns, primaryKey, offset, limit) {
   );
 }
 
-async function selectByPk(db, table, columns, primaryKey, pkValues) {
-  const where = primaryKey.map((c) => `${c} = ?`).join(' AND ');
-  const rows = await query(
-    db,
-    `SELECT ${quoteIdentList(columns.map((c) => c.name))} FROM ${table} WHERE ${where}`,
-    primaryKey.map((c) => pkValues[c]),
-  );
-  return rows[0] || null;
-}
-
-async function insertRow(db, table, row, columnNames) {
-  const cols = columnNames.filter((c) => row[c] !== undefined);
-  const placeholders = cols.map(() => '?').join(', ');
-  await query(
-    db,
-    `INSERT INTO ${table} (${quoteIdentList(cols)}) VALUES (${placeholders})`,
-    cols.map((c) => row[c]),
-  );
-}
-
-async function updateRow(db, table, setValues, primaryKey, pkValues) {
-  const setCols = Object.keys(setValues);
-  if (setCols.length === 0) return;
-  const setClause = setCols.map((c) => `${c} = ?`).join(', ');
-  const whereClause = primaryKey.map((c) => `${c} = ?`).join(' AND ');
-  await query(
-    db,
-    `UPDATE ${table} SET ${setClause} WHERE ${whereClause}`,
-    [...setCols.map((c) => setValues[c]), ...primaryKey.map((c) => pkValues[c])],
-  );
-}
-
-function pkValuesOf(row, primaryKey) {
-  const out = {};
-  for (const c of primaryKey) out[c] = row[c];
-  return out;
-}
-
-/** Plain catalog upsert: local wins on every non-PK column. */
-async function syncCatalogRow(webDb, table, columns, primaryKey, localRow, dryRun, counters) {
-  const pk = pkValuesOf(localRow, primaryKey);
-  const webRow = await selectByPk(webDb, table, columns, primaryKey, pk);
-  const contentCols = columns.map((c) => c.name).filter((n) => !primaryKey.includes(n));
-
-  if (!webRow) {
-    counters.inserted++;
-    if (!dryRun) await insertRow(webDb, table, localRow, columns.map((c) => c.name));
-    return;
-  }
-
-  const setValues = {};
-  for (const c of contentCols) {
-    if (!looseEqual(localRow[c], webRow[c])) setValues[c] = localRow[c];
-  }
-  if (Object.keys(setValues).length === 0) {
-    counters.unchanged++;
-    return;
-  }
-  counters.updated++;
-  if (!dryRun) await updateRow(webDb, table, setValues, primaryKey, pk);
-}
-
-/** Mapping-table upsert: content columns sync like a catalog table, but
- * NUMBER_CONFIRMATIONS/CONFIRMATION_BY follow the IP-diff rule. */
-async function syncConfirmationRow(webDb, table, columns, primaryKey, localRow, originIp, dryRun, counters) {
-  const pk = pkValuesOf(localRow, primaryKey);
-  const webRow = await selectByPk(webDb, table, columns, primaryKey, pk);
-  const allNames = columns.map((c) => c.name);
-  const contentCols = allNames.filter(
-    (n) => !primaryKey.includes(n) && n !== 'NUMBER_CONFIRMATIONS' && n !== 'CONFIRMATION_BY',
-  );
-
-  if (!webRow) {
-    // First time this association reaches the web db: it counts as this
-    // origin's first confirmation.
-    const row = { ...localRow, NUMBER_CONFIRMATIONS: 1, CONFIRMATION_BY: originIp };
-    counters.inserted++;
-    counters.confirmed++;
-    if (!dryRun) await insertRow(webDb, table, row, allNames);
-    return;
-  }
-
-  const setValues = {};
-  for (const c of contentCols) {
-    if (!looseEqual(localRow[c], webRow[c])) setValues[c] = localRow[c];
-  }
-
-  const sameOrigin = webRow.CONFIRMATION_BY != null && String(webRow.CONFIRMATION_BY).trim() === String(originIp).trim();
-  if (!sameOrigin) {
-    setValues.NUMBER_CONFIRMATIONS = (webRow.NUMBER_CONFIRMATIONS || 0) + 1;
-    setValues.CONFIRMATION_BY = originIp;
-    counters.confirmed++;
-  } else {
-    counters.sameOrigin++;
-  }
-
-  if (Object.keys(setValues).length === 0) {
-    counters.unchanged++;
-    return;
-  }
-  counters.updated++;
-  if (!dryRun) await updateRow(webDb, table, setValues, primaryKey, pk);
-}
-
-/** If `table` doesn't exist on webDb yet, creates it there mirroring LOCAL's
- * own columns + primary key (see introspect.js's buildCreateTableSQL for
- * exactly what is and isn't mirrored). This is what lets a brand-new local
- * table -- one never pushed before, like 16.hypotheses.non.fingo's
- * GDX_HNF_RELMODEL_* tables -- get synced on its very first run instead of
- * failing with "table unknown", without anyone having to apply a DDL
- * migration to the web database by hand first. */
-async function ensureTableOnWeb(localDb, webDb, table, columns, primaryKey, dryRun) {
-  if (await tableExists(webDb, table)) return { created: false };
-  const sql = buildCreateTableSQL(table, columns, primaryKey);
+/** If `table` doesn't exist on the web yet, creates it there mirroring LOCAL's
+ * own columns + primary key + NOT NULL only -- never FKs, CHECKs, DEFAULTs,
+ * sequences or triggers (a safety net, not a schema-migration tool). This is
+ * what lets a brand-new local table get synced on its very first run. */
+async function ensureTableOnWeb(table, columns, primaryKey, webColumns, dryRun) {
+  if (webColumns.length > 0) return { created: false };
   if (dryRun) {
     console.log(`${table}: does not exist on web yet -- would CREATE TABLE (columns + PK only, no FKs/CHECKs/defaults).`);
     return { created: false, wouldCreate: true };
   }
-  await query(webDb, sql);
+  await createTable(table, columns.map((c) => ({ name: c.name, type: columnTypeDDL(c), notNull: c.notNull })), primaryKey);
   console.log(`${table}: created on web (columns + PK only -- add FKs/CHECKs/defaults separately if this table needs them there).`);
   return { created: true };
 }
 
-async function syncTable(localDb, webDb, table, originIp, dryRun) {
-  const { columns, primaryKey } = await describeTable(localDb, table);
-  const { wouldCreate } = await ensureTableOnWeb(localDb, webDb, table, columns, primaryKey, dryRun);
-  if (wouldCreate) {
-    // Dry-run and the table doesn't exist yet -- nothing to count rows against.
-    return { table, isConfirmation: isConfirmationTable(columns), rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0 };
+/** Adds, on the web, any column that exists on `table` locally but not there --
+ * catches schema drift between the two databases. Only for a table that
+ * already existed on the web before this run.
+ *
+ * Added columns are always nullable, even if NOT NULL locally -- an existing
+ * web table can already have rows, and Firebird refuses to add a NOT NULL
+ * column to a non-empty table without a DEFAULT. */
+async function ensureColumnsOnWeb(table, localColumns, webColumns, dryRun) {
+  const webNames = new Set(webColumns);
+  const missing = localColumns.filter((c) => !webNames.has(c.name));
+  for (const col of missing) {
+    const type = columnTypeDDL(col);
+    if (dryRun) {
+      console.log(`  ${table}.${col.name}: missing on web -- would add ${type} (nullable, even if NOT NULL locally)`);
+      continue;
+    }
+    await addColumn(table, col.name, type);
+    console.log(`  ${table}.${col.name}: added on web (${type}, nullable -- add NOT NULL separately later if the column needs it, once existing web rows are backfilled)`);
   }
+  return missing.map((c) => c.name);
+}
+
+async function syncTable(localDb, table, originIp, dryRun, structureOnly) {
+  const { columns, primaryKey } = await describeTable(localDb, table);
+  const webColumns = await getWebColumns(table);
+  const { created, wouldCreate } = await ensureTableOnWeb(table, columns, primaryKey, webColumns, dryRun);
   const isConfirmation = isConfirmationTable(columns);
+
+  // A brand-new table (created just now, or would be in a dry run) already
+  // gets every local column at creation -- only an already-existing web
+  // table can have missing columns to add.
+  const addedColumns = (!created && !wouldCreate)
+    ? await ensureColumnsOnWeb(table, columns, webColumns, dryRun)
+    : [];
+
+  if (wouldCreate || structureOnly) {
+    // Dry-run and the table doesn't exist yet, or --structure-only was
+    // passed -- either way, no row-level data sync happens this run.
+    return {
+      table, isConfirmation, rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0,
+      createdTable: !!created, wouldCreateTable: !!wouldCreate, addedColumns,
+    };
+  }
 
   const counters = {
     table, isConfirmation, rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0,
+    createdTable: !!created, wouldCreateTable: false, addedColumns,
   };
+  // In a dry run the missing columns were not really added, so leave them out of the comparison.
+  const syncColumns = dryRun ? columns.filter((c) => !addedColumns.includes(c.name)) : columns;
   for (let offset = 0; ; offset += SELECT_BATCH_SIZE) {
     const batch = await selectBatch(localDb, table, columns, primaryKey, offset, SELECT_BATCH_SIZE);
     if (batch.length === 0) break;
     counters.rows += batch.length;
-    for (const localRow of batch) {
-      if (isConfirmation) {
-        await syncConfirmationRow(webDb, table, columns, primaryKey, localRow, originIp, dryRun, counters);
-      } else {
-        await syncCatalogRow(webDb, table, columns, primaryKey, localRow, dryRun, counters);
-      }
-    }
+    await upsertRows(table, syncColumns, primaryKey, batch, isConfirmation ? originIp : null, dryRun, counters);
     if (batch.length < SELECT_BATCH_SIZE) break;
   }
   return counters;
 }
 
 function parseArgs(argv) {
-  const args = { dryRun: false, tables: null };
+  const args = { dryRun: false, tables: null, structureOnly: false };
   for (const a of argv) {
     if (a === '--dry-run') args.dryRun = true;
+    else if (a === '--structure-only') args.structureOnly = true;
     else if (a.startsWith('--tables=')) args.tables = a.slice('--tables='.length).split(',').map((s) => s.trim());
     else if (a === '--tables') throw new Error('Use --tables=T1,T2 (with =), not a separate argument');
   }
@@ -274,6 +186,8 @@ async function main() {
 
   const args = parseArgs(process.argv.slice(2));
 
+  readToken(); // fail now, not once per table, if this machine has no sync key
+
   const originIp = await resolveOriginIp();
   console.log(`Origin IP for this run: ${originIp}${args.dryRun ? '  (dry-run -- no writes will be made)' : ''}`);
 
@@ -289,101 +203,71 @@ async function main() {
       }
     }
     console.log(
-      `Syncing ${targetTables.length} table(s)${args.tables ? '' : ' (every local table, no allowlist)'}.`,
+      `Syncing ${targetTables.length} table(s)${args.tables ? '' : ' (every local table, no allowlist)'}`
+      + `${args.structureOnly ? ' -- structure only (tables/columns), no row data this run' : ''}.`,
     );
 
-    // The shared web host (firebird.godatax.com) has been observed dropping a
-    // single connection partway through a long multi-table run (ECONNRESET /
-    // "Connection is closed"), which would otherwise cascade-fail every
-    // remaining table. Open a fresh web connection per table instead of one
-    // long-lived connection for the whole run, with one reconnect-and-retry
-    // on failure before giving up on that table.
+    let skipped = 0;
     const results = [];
     for (const table of targetTables) {
       let counters;
       try {
-        counters = await withWebConnectionRetry(
-          (webDb) => syncTable(localDb, webDb, table, originIp, args.dryRun),
-          table,
-        );
+        counters = await syncTable(localDb, table, originIp, args.dryRun, args.structureOnly);
       } catch (err) {
+        skipped++;
         console.log(`${table}: SKIPPED -- ${err.message}`);
         continue;
       }
       results.push(counters);
+      const structureNote = counters.wouldCreateTable
+        ? ' [would CREATE TABLE on web]'
+        : counters.createdTable
+          ? ' [CREATED on web]'
+          : (counters.addedColumns.length > 0
+            ? ` [${args.dryRun ? 'would add' : 'added'} column(s) on web: ${counters.addedColumns.join(', ')}]`
+            : '');
+      if (args.structureOnly) {
+        console.log(`${table}: structure OK${structureNote}`);
+        continue;
+      }
       const extra = counters.isConfirmation
         ? `, +1 confirmation=${counters.confirmed}, same-origin-skip=${counters.sameOrigin}` : '';
       console.log(
         `${table}: ${counters.rows} local rows -> inserted=${counters.inserted} updated=${counters.updated} `
-        + `unchanged=${counters.unchanged}${extra}`,
+        + `unchanged=${counters.unchanged}${extra}${structureNote}`,
       );
     }
 
     const totals = results.reduce((acc, r) => {
       acc.rows += r.rows; acc.inserted += r.inserted; acc.updated += r.updated;
       acc.unchanged += r.unchanged; acc.confirmed += r.confirmed; acc.sameOrigin += r.sameOrigin;
+      acc.createdTables += r.createdTable ? 1 : 0;
+      acc.wouldCreateTables += r.wouldCreateTable ? 1 : 0;
+      acc.addedColumns += r.addedColumns.length;
       return acc;
-    }, { rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0 });
+    }, {
+      rows: 0, inserted: 0, updated: 0, unchanged: 0, confirmed: 0, sameOrigin: 0,
+      createdTables: 0, wouldCreateTables: 0, addedColumns: 0,
+    });
     console.log('---');
-    console.log(
-      `TOTAL across ${results.length} tables: ${totals.rows} rows -> inserted=${totals.inserted} `
-      + `updated=${totals.updated} unchanged=${totals.unchanged} confirmed(+1)=${totals.confirmed} `
-      + `same-origin-skipped=${totals.sameOrigin}`,
-    );
-    if (!args.dryRun) console.log('Web database updated.');
+    if (args.structureOnly) {
+      console.log(
+        `TOTAL across ${results.length} tables: ${totals.createdTables} table(s) ${args.dryRun ? 'would be ' : ''}created on web, `
+        + `${totals.wouldCreateTables} table(s) missing (dry-run, not created), ${totals.addedColumns} column(s) `
+        + `${args.dryRun ? 'would be ' : ''}added on web.`,
+      );
+    } else {
+      console.log(
+        `TOTAL across ${results.length} tables: ${totals.rows} rows -> inserted=${totals.inserted} `
+        + `updated=${totals.updated} unchanged=${totals.unchanged} confirmed(+1)=${totals.confirmed} `
+        + `same-origin-skipped=${totals.sameOrigin}, ${totals.createdTables} table(s) created, `
+        + `${totals.addedColumns} column(s) added`,
+      );
+    }
+    if (skipped > 0) console.log(`${skipped} table(s) SKIPPED -- see the reasons above.`);
+    if (!args.dryRun && results.length > 0) console.log('Web database updated.');
   } finally {
     await detach(localDb);
-  }
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-const WEB_CONNECTION_ATTEMPTS = 4;
-const WEB_CONNECTION_RETRY_DELAY_MS = 3000;
-const WEB_ATTACH_TIMEOUT_MS = 20000;
-// Generous on purpose: each row costs 2 round-trips (SELECT-by-PK, then
-// INSERT/UPDATE) against a remote host several hundred ms away, so a
-// legitimately slow-but-working table (thousands of rows) still needs
-// minutes, not seconds -- this only exists to catch a true stall (zero
-// progress, observed in practice), not to cap a working transfer.
-const WEB_TABLE_SYNC_TIMEOUT_MS = 300000;
-
-/** Races `promise` against a timer -- Firebird.attach() and db.query() have
- * no built-in timeout (a network stall just leaves the callback pending
- * forever, observed in practice against the shared web host), so without
- * this a stuck attempt never rejects and withWebConnectionRetry's own retry
- * loop never gets a chance to run. Racing it away does not stop whatever is
- * still in flight on that connection -- the caller must still detach() it. */
-function withTimeout(promise, ms, label) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
-  ]);
-}
-
-/** Runs `fn(webDb)` against a fresh web-database connection, retrying (each
- * time with a fresh connection, after a short delay) if an attempt fails or
- * hangs past its own timeout -- covers a connection dropped by the host
- * between tables, a brief network/DNS outage (observed: ECONNRESET followed
- * by getaddrinfo ENOTFOUND for the remote host, which clears up after a few
- * seconds), and a silent stall (observed: a table's sync simply stops
- * progressing, with the process still alive and no error -- the timeout
- * above is what turns that into a retryable failure instead of a hang). */
-async function withWebConnectionRetry(fn, label) {
-  for (let attempt = 1; attempt <= WEB_CONNECTION_ATTEMPTS; attempt++) {
-    let webDb;
-    try {
-      webDb = await withTimeout(attach(connectionOptions('GDX_WEB_FB')), WEB_ATTACH_TIMEOUT_MS, `${label}: web attach`);
-      return await withTimeout(fn(webDb), WEB_TABLE_SYNC_TIMEOUT_MS, `${label}: sync`);
-    } catch (err) {
-      if (attempt === WEB_CONNECTION_ATTEMPTS) throw err;
-      console.log(`  [retry ${attempt}/${WEB_CONNECTION_ATTEMPTS - 1}] ${label}: ${err.message} -- reconnecting in ${WEB_CONNECTION_RETRY_DELAY_MS}ms`);
-      await sleep(WEB_CONNECTION_RETRY_DELAY_MS);
-    } finally {
-      if (webDb) await detach(webDb).catch(() => {});
-    }
   }
 }
 

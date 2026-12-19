@@ -366,7 +366,7 @@ Several documents repeat, in different ways, the same principles — worth namin
   §11, resolved by reading already-existing real responses, not by inserting a made-up number).
 - **Account registration gate.** Before doing any real work, every skill's entry script (folders
   0–16) checks that the logged-in Claude account's email is registered in `GDX_EAD_USERS` on the
-  shared `firebird.godatax.com` database (`_shared/account_gate/`) — see
+  GoDataX.Com portal database, through its web service (`_shared/account_gate/`) — see
   `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11 for the full design.
 
 ## 7. Where to go next

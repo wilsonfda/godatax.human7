@@ -125,9 +125,9 @@ for the study) before this skill's first run.
 ## Running it
 
 Before doing any real work, this skill checks that the logged-in Claude account's email is
-registered in `GDX_EAD_USERS` on `firebird.godatax.com` (see `_shared/account_gate/` and
+registered in `GDX_EAD_USERS` on GoDataX.Com (`check_account.php`) (see `_shared/account_gate/` and
 `GDX_HUMAN7_DEVELOPMENT_KIT.md` §11) -- not registered tells you to register at the GoDataX.Com
-portal, and `firebird.godatax.com` unreachable stops with a no-connection error.
+portal, and `godatax.com` unreachable stops with a no-connection error.
 
 Normal path: run `F4_CURV_DEPTH_KPI_ORIG_CHARACTERISTICS` once with `--reference-type
 personal_baseline` and once with `--reference-type study_cohort` (or `population_reference`),
